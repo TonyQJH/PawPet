@@ -22,13 +22,14 @@ final class PetView: NSView {
     var onHoverChanged: ((Bool) -> Void)?
     var onContextMenu: (() -> NSMenu)?
 
-    // Invisible hit-test silhouette layer so clicks & right-clicks NEVER fall through AVPlayerLayer (.mov)!
-    private let hitLayer = CAShapeLayer()
     private let shadowLayer = CAShapeLayer()
     private let spriteLayer = CALayer()
     private let playerLayer = AVPlayerLayer()
     private let player = AVPlayer()
     private let fxView: FXOverlayView
+
+    private(set) var isMenuOpen = false
+    private(set) var characterHitRect: CGRect = .zero
 
     private var activeVideoURL: URL?
     private var videoLoopStart: Double = 0
@@ -139,10 +140,6 @@ final class PetView: NSView {
         super.init(frame: frameRect)
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
-
-        // Almost-zero alpha (1/255 ≈ 0.005): completely invisible visually, guarantees solid hit-test on .mov!
-        hitLayer.fillColor = NSColor.white.withAlphaComponent(0.005).cgColor
-        layer?.addSublayer(hitLayer)
 
         shadowLayer.fillColor = NSColor.black.withAlphaComponent(0.14).cgColor
         layer?.addSublayer(shadowLayer)
@@ -315,11 +312,10 @@ final class PetView: NSView {
         spriteLayer.position = CGPoint(x: bounds.midX, y: padBottom + drawH * 0.15)
         spriteBoxRect = CGRect(x: bounds.midX - drawW / 2, y: padBottom, width: drawW, height: drawH)
 
-        // Character silhouette hit box (wide enough for body/head/tail, keeps outer 16:9 margins click-through!)
-        let hitW = drawW * 0.72
-        let hitH = drawH * 0.88
-        let hitRect = CGRect(x: bounds.midX - hitW / 2, y: padBottom, width: hitW, height: hitH)
-        hitLayer.path = CGPath(roundedRect: hitRect, cornerWidth: hitW * 0.34, cornerHeight: hitW * 0.34, transform: nil)
+        // Character silhouette hit box in view coordinates (used for exact click-through outside her body!)
+        let hitW = drawW * 0.78
+        let hitH = drawH * 0.90
+        characterHitRect = CGRect(x: bounds.midX - hitW / 2, y: padBottom, width: hitW, height: hitH)
 
         // Match 640×360 MOV character height & foot baseline seamlessly with 412×344 WebP!
         let vidH = drawH
@@ -427,9 +423,18 @@ final class PetView: NSView {
 
     // MARK: - Mouse & Context Menu (Right-click, Two-Finger Tap, Control+Click — multi-monitor safe!)
 
+    func isScreenPointOverCharacter(_ screenPoint: CGPoint) -> Bool {
+        guard let win = window else { return false }
+        let local = CGPoint(x: screenPoint.x - win.frame.minX, y: screenPoint.y - win.frame.minY)
+        let rect = characterHitRect.isEmpty ? bounds : characterHitRect
+        return rect.contains(local)
+    }
+
     private func showContextMenu(with event: NSEvent) {
         guard let menu = onContextMenu?() else { return }
         let local = convert(event.locationInWindow, from: nil)
+        isMenuOpen = true
+        defer { isMenuOpen = false }
         NSApp.activate(ignoringOtherApps: true)
         menu.popUp(positioning: nil, at: local, in: self)
     }
