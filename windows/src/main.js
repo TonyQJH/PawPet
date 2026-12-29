@@ -1,10 +1,10 @@
 'use strict';
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const https = require('https');
-const { pathToFileURL } = require('url');
-const { app, BrowserWindow, Tray, Menu, ipcMain, screen, powerMonitor, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, screen, powerMonitor, nativeImage, dialog, shell } = require('electron');
 const {
   SpinDetector,
   getBioPeriod,
@@ -13,6 +13,13 @@ const {
   detectOuterScreenEdge,
   PetBrain,
 } = require('./brain');
+const {
+  MusicMonitor,
+  SystemStatusMonitor,
+  WindowDockMonitor,
+  WindowsSensorBridge,
+} = require('./win_sensors');
+const { discoverPets, importPetItem } = require('./catalog');
 
 const SIZES = {
   small:  { label: '小 (130px)', width: 196, height: 182 },
@@ -35,12 +42,16 @@ const PRESET_CITIES = [
 ];
 
 const DEFAULT_PREFS = {
+  selectedPetID: 'dsh-dafeiyu',
   size: 'medium',
   mode: 'wander',
   bubblesEnabled: true,
   alwaysOnTop: true,
   visible: true,
   bioClockEnabled: true,
+  musicReactionEnabled: true,
+  sedentaryReminderEnabled: true,
+  windowDockingEnabled: true,
   chimeEnabled: true,
   weatherReactionEnabled: true,
   weatherCity: '',
@@ -53,26 +64,42 @@ const DEFAULT_PREFS = {
 };
 
 let prefs = { ...DEFAULT_PREFS };
+let catalog = [];
+let activePet = null;
 let mainWin = null;
 let teaserWin = null;
+let cityWin = null;
 let tray = null;
 let brain = null;
-let coverURL = '';
-let clips = [];
 let videoReady = false;
-let spin = new SpinDetector();
-let chimeMonitor = new ChimeMonitor();
+
+const spin = new SpinDetector();
+const chimeMonitor = new ChimeMonitor();
+const musicMonitor = new MusicMonitor();
+const statusMonitor = new SystemStatusMonitor();
+const winSensors = new WindowsSensorBridge();
+
+let dockedWindow = null;
+let dockPollInFlight = false;
+let lastDockPoll = 0;
 let edgePeek = null;
 let isHoveringPeek = false;
 let dragRelX = 0, dragRelY = 0;
 let lastTick = performance.now() / 1000;
 let lastSensorPoll = 0;
+let sensorPollInFlight = false;
 let lastWeatherTime = 0;
 let weatherInFlight = false;
 let lastSentRenderKey = '';
 
-function statePath() {
-  return path.join(app.getPath('userData'), 'state.json');
+function statePath() { return path.join(app.getPath('userData'), 'state.json'); }
+function customPetsDir() { return path.join(app.getPath('userData'), 'pets'); }
+function codexPetsDir() { return path.join(os.homedir(), '.codex', 'pets'); }
+function bundledPetsDirs() {
+  return [
+    path.join(process.resourcesPath || '', 'pets'),
+    path.join(__dirname, '..', 'assets', 'pets'),
+  ];
 }
 
 function loadPrefs() {
@@ -96,58 +123,22 @@ function companionDays() {
   return Math.max(1, Math.floor((Date.now() - (prefs.firstMetTimestamp || Date.now())) / 86400000) + 1);
 }
 
-function findPetDir() {
-  const candidates = [
-    path.join(process.resourcesPath || '', 'pets', 'dsh-dafeiyu'),
-    path.join(__dirname, '..', 'assets', 'pets', 'dsh-dafeiyu'),
-  ];
-  return candidates.find(p => fs.existsSync(p)) || null;
+function reloadCatalog() {
+  catalog = discoverPets([customPetsDir(), codexPetsDir(), ...bundledPetsDirs()]);
 }
 
-function loadClips() {
-  const dir = findPetDir();
-  if (!dir) return { coverURL: '', clips: [] };
-  const coverPath = path.join(dir, 'cover.webp');
-  const cov = fs.existsSync(coverPath) ? pathToFileURL(coverPath).href : '';
-  const loaded = [];
-  const seen = new Set();
-
-  // 1) Load plus manifest.json (167 VP9 WebM clips)
-  const manifestPath = path.join(dir, 'manifest.json');
-  if (fs.existsSync(manifestPath)) {
-    try {
-      const m = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      for (const item of (m.actions || [])) {
-        const fp = path.join(dir, item.file);
-        if (!fs.existsSync(fp) || seen.has(item.id)) continue;
-        seen.add(item.id);
-        loaded.push({
-          id: item.id,
-          category: item.category || '其他',
-          url: pathToFileURL(fp).href,
-          duration: Math.max(4, (item.durationMs || 10000) / 1000),
-        });
-      }
-    } catch (_) {}
-  }
-
-  // 2) Load optional core/*.webm clips from PC2005-cloud/dsh-pet
-  const coreDir = path.join(dir, 'core');
-  if (fs.existsSync(coreDir)) {
-    for (const fname of fs.readdirSync(coreDir).sort()) {
-      if (!fname.toLowerCase().endsWith('.webm')) continue;
-      const id = fname.replace(/\.webm$/i, '');
-      if (seen.has(id)) continue;
-      seen.add(id);
-      loaded.push({
-        id,
-        category: '核心原版',
-        url: pathToFileURL(path.join(coreDir, fname)).href,
-        duration: 10.0,
-      });
-    }
-  }
-  return { coverURL: cov, clips: loaded };
+function selectPet(id, announce) {
+  const entry = catalog.find(p => p.id === id) || catalog[0];
+  if (!entry) return;
+  const now = performance.now() / 1000;
+  stopTeaserSilently(now);
+  activePet = entry;
+  prefs.selectedPetID = entry.id;
+  savePrefs();
+  brain.setPet(entry.clips || [], entry.hasRealWalk, now);
+  lastSentRenderKey = '';
+  if (announce) brain.onLaunch(entry.displayName, now);
+  rebuildTrayMenu();
 }
 
 function displayForBounds(bounds) {
@@ -169,6 +160,82 @@ function clampToWorkArea() {
   if (x !== b.x || y !== b.y) {
     mainWin.setBounds({ x, y, width: b.width, height: b.height });
   }
+}
+
+function toDipWindows(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  return rawList.map((w) => {
+    try {
+      const dip = screen.screenToDipRect(null, { x: w.x, y: w.y, width: w.width, height: w.height });
+      return { hwnd: w.hwnd, owner: w.owner, x: dip.x, y: dip.y, width: dip.width, height: dip.height };
+    } catch (_) {
+      return w;
+    }
+  });
+}
+
+async function listVisibleWindowsDip() {
+  const raw = await winSensors.listWindows(process.pid);
+  return toDipWindows(raw);
+}
+
+function dockOnto(win, keepCurrentX, now) {
+  if (!mainWin) return;
+  const b = mainWin.getBounds();
+  const perchY = WindowDockMonitor.perchOriginY(win, b.height);
+  const minX = win.x + 6;
+  const maxX = Math.max(minX, win.x + win.width - b.width - 6);
+  const desiredX = keepCurrentX ? b.x : (win.x + (win.width - b.width) / 2);
+  const clampedX = Math.round(Math.max(minX, Math.min(maxX, desiredX)));
+
+  mainWin.setBounds({ x: clampedX, y: Math.round(perchY), width: b.width, height: b.height });
+  dockedWindow = win;
+  lastDockPoll = now;
+  brain.onDocked(win.owner, now);
+  mainWin.webContents.send('fx-event', { squash: true });
+  saveOrigin();
+  rebuildTrayMenu();
+}
+
+async function trySnapToWindowTopBar(now) {
+  if (!prefs.windowDockingEnabled || !mainWin) return false;
+  const wins = await listVisibleWindowsDip();
+  if (!wins.length) return false;
+  const workAreas = screen.getAllDisplays().map(d => d.workArea);
+  const cand = WindowDockMonitor.findSnapCandidate(mainWin.getBounds(), wins, workAreas);
+  if (!cand) return false;
+  dockOnto(cand, true, now);
+  return true;
+}
+
+async function dockToFrontWindow() {
+  if (!prefs.visible) toggleVisible();
+  const now = performance.now() / 1000;
+  if (edgePeek) { edgePeek = null; isHoveringPeek = false; brain.dockedEdge = null; }
+  const wins = await listVisibleWindowsDip();
+  const workAreas = screen.getAllDisplays().map(d => d.workArea);
+  const b = mainWin.getBounds();
+  const target = WindowDockMonitor.findFrontmostDockable({ width: b.width, height: b.height }, wins, workAreas);
+  if (target) {
+    dockOnto(target, false, now);
+  } else if (prefs.bubblesEnabled) {
+    mainWin.webContents.send('show-bubble', { text: '当前窗口顶到屏幕最上方啦，稍微往下拖一点窗口就能趴上去哦~', duration: 3.8 });
+  }
+}
+
+function undockFromWindow() {
+  if (!dockedWindow || !mainWin) return;
+  dockedWindow = null;
+  const now = performance.now() / 1000;
+  const b = mainWin.getBounds();
+  const wa = displayForBounds(b).workArea;
+  const x = Math.round(Math.max(wa.x + 12, Math.min(wa.x + wa.width - b.width - 12, b.x)));
+  const y = Math.round(wa.y + wa.height - b.height - 12);
+  mainWin.setBounds({ x, y, width: b.width, height: b.height });
+  brain.onUndocked(true, now);
+  mainWin.webContents.send('fx-event', { squash: true });
+  saveOrigin();
+  rebuildTrayMenu();
 }
 
 function peekingX(edge, wa, width, hovered) {
@@ -242,6 +309,20 @@ function fetchWeather(announce) {
   req.on('timeout', () => { req.destroy(); weatherInFlight = false; });
 }
 
+function openCustomCityPrompt() {
+  if (cityWin && !cityWin.isDestroyed()) { cityWin.focus(); return; }
+  cityWin = new BrowserWindow({
+    width: 360, height: 175, resizable: false, minimizable: false, maximizable: false,
+    title: '设置天气城市', alwaysOnTop: true, autoHideMenuBar: true,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
+  });
+  cityWin.loadFile(path.join(__dirname, 'city-prompt.html'));
+  cityWin.webContents.once('did-finish-load', () => {
+    cityWin.webContents.send('init-city', prefs.weatherCity || '');
+  });
+  cityWin.on('closed', () => { cityWin = null; });
+}
+
 function showTeaserToy(show) {
   if (show) {
     if (!teaserWin) {
@@ -273,80 +354,114 @@ function toggleTeaser() {
   if (!prefs.visible) toggleVisible();
   const now = performance.now() / 1000;
   const next = !brain.teaserActive;
-  if (next && edgePeek) {
-    edgePeek = null;
-    isHoveringPeek = false;
-    brain.dockedEdge = null;
-    clampToWorkArea();
+  if (next) {
+    if (edgePeek) { edgePeek = null; isHoveringPeek = false; brain.dockedEdge = null; clampToWorkArea(); }
+    dockedWindow = null;
+    brain.isDocked = false;
   }
   brain.setTeaserActive(next, now);
   showTeaserToy(next);
-  if (!next) {
-    clampToWorkArea();
-    saveOrigin();
-  }
+  if (!next) { clampToWorkArea(); saveOrigin(); }
   rebuildTrayMenu();
 }
 
 function toggleVisible() {
   prefs.visible = !prefs.visible;
-  if (prefs.visible) {
-    mainWin.showInactive();
-  } else {
-    stopTeaserSilently(performance.now() / 1000);
-    mainWin.hide();
-  }
+  if (prefs.visible) mainWin.showInactive();
+  else { stopTeaserSilently(performance.now() / 1000); mainWin.hide(); }
   savePrefs();
   rebuildTrayMenu();
 }
 
-function buildMenuTemplate() {
-  const nonWalk = clips.filter(c => c.id !== '走路');
-  const byCat = new Map();
-  for (const c of nonWalk) {
-    if (!byCat.has(c.category)) byCat.set(c.category, []);
-    byCat.get(c.category).push(c);
+async function importNewPet() {
+  const res = await dialog.showOpenDialog({
+    title: '选择宠物文件夹（含 manifest.json / pet.json）或 .pawskin 文件',
+    properties: ['openFile', 'openDirectory'],
+    filters: [{ name: 'PawSkin', extensions: ['pawskin'] }, { name: 'All Files', extensions: ['*'] }],
+  });
+  if (res.canceled || !res.filePaths.length) return;
+  try {
+    const entry = importPetItem(res.filePaths[0], customPetsDir());
+    reloadCatalog();
+    selectPet(entry.id, true);
+    if (!prefs.visible) toggleVisible();
+  } catch (err) {
+    dialog.showErrorBox('导入失败', err.message || String(err));
   }
-  const catMenus = [
-    {
+}
+
+function buildMenuTemplate() {
+  const clips = (activePet && activePet.clips) || [];
+  const nonWalk = clips.filter(c => c.id !== '走路');
+
+  // Series-grouped character switcher (1:1 with macOS!)
+  const groups = new Map();
+  for (const entry of catalog) {
+    if (!groups.has(entry.seriesGroup)) groups.set(entry.seriesGroup, []);
+    groups.get(entry.seriesGroup).push(entry);
+  }
+  const switchMenu = Array.from(groups.entries()).map(([group, list]) => ({
+    label: `${group} (${list.length})`,
+    submenu: list.map(entry => ({
+      label: entry.displayName,
+      type: 'radio',
+      checked: entry.id === prefs.selectedPetID,
+      click: () => { if (!prefs.visible) toggleVisible(); selectPet(entry.id, true); },
+    })),
+  }));
+
+  // Action library (1:1 categorized + dizzy!)
+  let actionSub = [];
+  if (nonWalk.length > 0) {
+    actionSub.push({
       label: '🎲 随机表演一个动作',
       click: () => {
-        if (!nonWalk.length) return;
         const c = nonWalk[Math.floor(Math.random() * nonWalk.length)];
         stopTeaserSilently(performance.now() / 1000);
         brain.triggerClip(c.id, performance.now() / 1000);
       },
-    },
-    { type: 'separator' },
-  ];
-  for (const [cat, list] of byCat.entries()) {
-    catMenus.push({
-      label: `${cat} (${list.length})`,
-      submenu: list.map(c => ({
+    });
+    actionSub.push({ type: 'separator' });
+
+    const byCat = new Map();
+    for (const c of nonWalk) {
+      if (!byCat.has(c.category)) byCat.set(c.category, []);
+      byCat.get(c.category).push(c);
+    }
+    // Put 核心原版 first!
+    const cats = Array.from(byCat.keys()).sort((a, b) => (a === '核心原版' ? -1 : b === '核心原版' ? 1 : 0));
+    for (const cat of cats) {
+      const list = byCat.get(cat);
+      const sub = list.map(c => ({
         label: c.id,
         type: 'checkbox',
         checked: brain.activeClipID === c.id,
-        click: () => {
-          stopTeaserSilently(performance.now() / 1000);
-          brain.triggerClip(c.id, performance.now() / 1000);
-        },
-      })),
-    });
+        click: () => { stopTeaserSilently(performance.now() / 1000); brain.triggerClip(c.id, performance.now() / 1000); },
+      }));
+      if (cat === '核心原版') {
+        sub.push({ type: 'separator' });
+        sub.push({ label: '试试转晕星星', click: () => brain.onDizzy(performance.now() / 1000) });
+      }
+      actionSub.push({ label: `${cat} (${list.length})`, submenu: sub });
+    }
+  } else {
+    actionSub = [
+      { label: '挥手摸头', click: () => brain.triggerSpriteAction('wave', performance.now() / 1000, '嘿嘿，摸摸头~') },
+      { label: '开心跳跃', click: () => brain.triggerSpriteAction('jump', performance.now() / 1000, '好耶！') },
+      { label: '认真工作', click: () => brain.triggerSpriteAction('work', performance.now() / 1000, '认真工作中…') },
+      { label: '翻笔记归档', click: () => brain.triggerSpriteAction('review', performance.now() / 1000, '整理笔记中~') },
+      { label: '眯眼打盹', click: () => brain.triggerSpriteAction('wait', performance.now() / 1000, '有点困了…') },
+      { type: 'separator' },
+      { label: '试试转晕星星', click: () => brain.onDizzy(performance.now() / 1000) },
+    ];
   }
 
   const weatherSummary = (brain.currentWeather && brain.currentWeather.summaryLabel) || (prefs.weatherCity || '自动获取中…');
+  const petTitle = (activePet && activePet.displayName) || '未加载宠物';
 
   return [
-    {
-      label: `大肥鱼 (Win Beta · ${clips.length}动作) · 第 ${companionDays()} 天 · 摸 ${prefs.totalPats} · 喂 ${prefs.totalFeeds}`,
-      enabled: false,
-    },
-    {
-      label: brain.teaserActive ? '🛑 退出逗鱼模式' : '🎣 逗鱼玩（鼠标变小鱼干）',
-      type: 'checkbox',
-      checked: brain.teaserActive,
-      click: toggleTeaser,
-    },
+    { label: `${petTitle} · 第 ${companionDays()} 天 · 摸 ${prefs.totalPats} · 喂 ${prefs.totalFeeds}`, enabled: false },
+    { label: brain.teaserActive ? '🛑 退出逗鱼模式' : '🎣 逗鱼玩（鼠标变小鱼干）', type: 'checkbox', checked: brain.teaserActive, click: toggleTeaser },
     {
       label: '🍰 投喂一份小零食（也可双击桌宠）',
       click: () => {
@@ -360,12 +475,14 @@ function buildMenuTemplate() {
         rebuildTrayMenu();
       },
     },
-    ...(edgePeek ? [{
-      label: '👀 从屏幕边边叫出来',
-      click: () => popOutFromEdge(performance.now() / 1000),
-    }] : []),
+    dockedWindow
+      ? { label: `⬇️ 从「${dockedWindow.owner}」顶栏下来`, click: undockFromWindow }
+      : edgePeek
+        ? { label: '👀 从屏幕边边叫出来', click: () => popOutFromEdge(performance.now() / 1000) }
+        : { label: '📌 爬到当前窗口顶栏上', click: () => { dockToFrontWindow(); } },
     { type: 'separator' },
-    { label: `动作库 (${nonWalk.length} 个动作)`, submenu: catMenus },
+    { label: `切换宠物 (${catalog.length})`, submenu: switchMenu.length ? switchMenu : [{ label: '暂无宠物', enabled: false }] },
+    { label: nonWalk.length ? `动作库 (${nonWalk.length + 1} 个动作)` : '互动一下', submenu: actionSub },
     {
       label: '智能陪伴',
       submenu: [
@@ -373,21 +490,35 @@ function buildMenuTemplate() {
         { label: `当前天气：${weatherSummary}`, enabled: false },
         { type: 'separator' },
         {
-          label: '生物钟作息',
-          type: 'checkbox',
-          checked: prefs.bioClockEnabled,
+          label: '生物钟作息 & 电脑状态彩蛋',
+          type: 'checkbox', checked: prefs.bioClockEnabled,
           click: () => { prefs.bioClockEnabled = !prefs.bioClockEnabled; brain.bioClockEnabled = prefs.bioClockEnabled; savePrefs(); rebuildTrayMenu(); },
         },
         {
+          label: '久坐 45 分钟伸懒腰提醒',
+          type: 'checkbox', checked: prefs.sedentaryReminderEnabled,
+          click: () => { prefs.sedentaryReminderEnabled = !prefs.sedentaryReminderEnabled; brain.sedentaryReminderEnabled = prefs.sedentaryReminderEnabled; savePrefs(); rebuildTrayMenu(); },
+        },
+        {
           label: '整点 & 半点报时（:00 / :30）',
-          type: 'checkbox',
-          checked: prefs.chimeEnabled,
+          type: 'checkbox', checked: prefs.chimeEnabled,
           click: () => { prefs.chimeEnabled = !prefs.chimeEnabled; savePrefs(); rebuildTrayMenu(); },
         },
         {
+          label: '听歌自动蹦迪 / 演奏',
+          type: 'checkbox', checked: prefs.musicReactionEnabled,
+          click: () => {
+            prefs.musicReactionEnabled = !prefs.musicReactionEnabled;
+            brain.musicReactionEnabled = prefs.musicReactionEnabled;
+            if (!prefs.musicReactionEnabled && brain.musicActive) {
+              brain.onMusicStateChanged(false, null, performance.now() / 1000);
+            }
+            savePrefs(); rebuildTrayMenu();
+          },
+        },
+        {
           label: '实时本地天气联动',
-          type: 'checkbox',
-          checked: prefs.weatherReactionEnabled,
+          type: 'checkbox', checked: prefs.weatherReactionEnabled,
           click: () => {
             prefs.weatherReactionEnabled = !prefs.weatherReactionEnabled;
             brain.weatherReactionEnabled = prefs.weatherReactionEnabled;
@@ -398,27 +529,31 @@ function buildMenuTemplate() {
         },
         {
           label: '设置天气城市',
-          submenu: PRESET_CITIES.map(c => ({
-            label: c.label,
-            type: 'radio',
-            checked: (prefs.weatherCity || '') === c.value,
-            click: () => {
-              prefs.weatherCity = c.value;
-              savePrefs();
-              fetchWeather(true);
-              rebuildTrayMenu();
-            },
-          })),
+          submenu: [
+            { label: '✏️ 自定义输入城市…', click: openCustomCityPrompt },
+            { type: 'separator' },
+            ...PRESET_CITIES.map(c => ({
+              label: c.label, type: 'radio', checked: (prefs.weatherCity || '') === c.value,
+              click: () => { prefs.weatherCity = c.value; savePrefs(); fetchWeather(true); rebuildTrayMenu(); },
+            })),
+          ],
+        },
+        {
+          label: '允许拖拽吸附到窗口顶栏',
+          type: 'checkbox', checked: prefs.windowDockingEnabled,
+          click: () => {
+            prefs.windowDockingEnabled = !prefs.windowDockingEnabled;
+            if (!prefs.windowDockingEnabled) { dockedWindow = null; brain.isDocked = false; }
+            savePrefs(); rebuildTrayMenu();
+          },
         },
         {
           label: '拖到屏幕边边自动靠边偷看',
-          type: 'checkbox',
-          checked: prefs.edgePeekEnabled,
+          type: 'checkbox', checked: prefs.edgePeekEnabled,
           click: () => {
             prefs.edgePeekEnabled = !prefs.edgePeekEnabled;
             if (!prefs.edgePeekEnabled && edgePeek) popOutFromEdge(performance.now() / 1000);
-            savePrefs();
-            rebuildTrayMenu();
+            savePrefs(); rebuildTrayMenu();
           },
         },
       ],
@@ -427,46 +562,56 @@ function buildMenuTemplate() {
     {
       label: '行为模式',
       submenu: [
-        { label: '自由散步（全向 2D）', type: 'radio', checked: prefs.mode === 'wander', click: () => { prefs.mode = 'wander'; brain.mode = 'wander'; savePrefs(); rebuildTrayMenu(); } },
+        { label: '自由散步', type: 'radio', checked: prefs.mode === 'wander', click: () => { prefs.mode = 'wander'; brain.mode = 'wander'; savePrefs(); rebuildTrayMenu(); } },
         { label: '原地陪伴', type: 'radio', checked: prefs.mode === 'stay', click: () => { prefs.mode = 'stay'; brain.mode = 'stay'; brain.vx = 0; brain.vy = 0; savePrefs(); rebuildTrayMenu(); } },
       ],
     },
     {
       label: '宠物大小',
       submenu: Object.entries(SIZES).map(([key, sz]) => ({
-        label: sz.label,
-        type: 'radio',
-        checked: prefs.size === key,
+        label: sz.label, type: 'radio', checked: prefs.size === key,
         click: () => {
           prefs.size = key;
           const b = mainWin.getBounds();
-          const nx = edgePeek
-            ? peekingX(edgePeek.edge, edgePeek.workArea, sz.width, isHoveringPeek)
-            : Math.round(b.x + (b.width - sz.width) / 2);
-          const ny = Math.round(b.y + (b.height - sz.height));
+          let nx = Math.round(b.x + (b.width - sz.width) / 2);
+          let ny = Math.round(b.y + (b.height - sz.height));
+          if (edgePeek) {
+            nx = peekingX(edgePeek.edge, edgePeek.workArea, sz.width, isHoveringPeek);
+          } else if (dockedWindow) {
+            const workAreas = screen.getAllDisplays().map(d => d.workArea);
+            if (WindowDockMonitor.hasHeadroom(dockedWindow, sz.height, workAreas)) {
+              ny = WindowDockMonitor.perchOriginY(dockedWindow, sz.height);
+              nx = Math.round(Math.max(dockedWindow.x + 6, Math.min(dockedWindow.x + dockedWindow.width - sz.width - 6, nx)));
+            } else {
+              dockedWindow = null; brain.isDocked = false;
+            }
+          }
           mainWin.setBounds({ x: nx, y: ny, width: sz.width, height: sz.height });
-          clampToWorkArea();
-          saveOrigin();
-          rebuildTrayMenu();
+          clampToWorkArea(); saveOrigin(); rebuildTrayMenu();
         },
       })),
     },
     {
-      label: '显示台词气泡',
-      type: 'checkbox',
-      checked: prefs.bubblesEnabled,
+      label: '显示台词气泡', type: 'checkbox', checked: prefs.bubblesEnabled,
       click: () => { prefs.bubblesEnabled = !prefs.bubblesEnabled; if (!prefs.bubblesEnabled) mainWin.webContents.send('show-bubble', { text: '' }); savePrefs(); rebuildTrayMenu(); },
     },
     {
-      label: '窗口置顶',
-      type: 'checkbox',
-      checked: prefs.alwaysOnTop,
+      label: '窗口置顶', type: 'checkbox', checked: prefs.alwaysOnTop,
       click: () => { prefs.alwaysOnTop = !prefs.alwaysOnTop; mainWin.setAlwaysOnTop(prefs.alwaysOnTop, 'screen-saver'); savePrefs(); rebuildTrayMenu(); },
     },
+    { label: prefs.visible ? '暂时隐藏桌宠' : '显示桌宠', click: toggleVisible },
+    { type: 'separator' },
+    { label: '导入新宠物 / .pawskin…', click: () => { importNewPet(); } },
     {
-      label: prefs.visible ? '暂时隐藏桌宠' : '显示桌宠',
-      click: toggleVisible,
+      label: '重新扫描宠物目录',
+      click: () => {
+        reloadCatalog(); rebuildTrayMenu();
+        if (prefs.bubblesEnabled && prefs.visible) {
+          mainWin.webContents.send('show-bubble', { text: `已刷新，共找到 ${catalog.length} 位桌宠~`, duration: 3.6 });
+        }
+      },
     },
+    { label: '打开宠物文件夹', click: () => { fs.mkdirSync(customPetsDir(), { recursive: true }); shell.openPath(customPetsDir()); } },
     { type: 'separator' },
     { label: '退出 PawPet', click: () => app.quit() },
   ];
@@ -479,24 +624,90 @@ function rebuildTrayMenu() {
 function createWindow() {
   const sz = SIZES[prefs.size] || SIZES.medium;
   const primary = screen.getPrimaryDisplay().workArea;
-  let x = prefs.originX !== null ? Math.round(prefs.originX) : Math.round(primary.x + primary.width - sz.width - 50);
-  let y = prefs.originY !== null ? Math.round(prefs.originY) : Math.round(primary.y + primary.height - sz.height - 12);
+  const x = prefs.originX !== null ? Math.round(prefs.originX) : Math.round(primary.x + primary.width - sz.width - 50);
+  const y = prefs.originY !== null ? Math.round(prefs.originY) : Math.round(primary.y + primary.height - sz.height - 12);
 
   mainWin = new BrowserWindow({
     x, y, width: sz.width, height: sz.height,
     transparent: true, frame: false, hasShadow: false,
     alwaysOnTop: prefs.alwaysOnTop, skipTaskbar: true, resizable: false,
     backgroundColor: '#00000000',
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false },
   });
   mainWin.setAlwaysOnTop(prefs.alwaysOnTop, 'screen-saver');
   mainWin.setIgnoreMouseEvents(true, { forward: true });
   mainWin.loadFile(path.join(__dirname, 'index.html'));
   clampToWorkArea();
+}
+
+async function pollSensorsAsync(now) {
+  if (sensorPollInFlight) return;
+  sensorPollInFlight = true;
+  try {
+    // 1) Chime (:00 / :30)
+    if (prefs.chimeEnabled) {
+      const ch = chimeMonitor.poll(new Date());
+      if (ch) brain.onChime(ch, now);
+    }
+
+    // 2) Weather (30-min wall clock)
+    if (prefs.weatherReactionEnabled && Date.now() - lastWeatherTime >= 1800000) {
+      fetchWeather(false);
+    }
+
+    // 3) Music playback (Windows GSMTC)
+    if (prefs.musicReactionEnabled) {
+      const sessions = await winSensors.readMediaSessions();
+      const m = musicMonitor.update(sessions, now);
+      brain.onMusicStateChanged(m.isPlaying, m.appName, now);
+    } else if (brain.musicActive) {
+      brain.onMusicStateChanged(false, null, now);
+    }
+
+    // 4) System status (CPU + Battery + 45-min Sedentary)
+    const bat = await winSensors.readBattery();
+    const cpu = statusMonitor.sampleCPUPercent();
+    const idleSec = powerMonitor.getSystemIdleTime ? powerMonitor.getSystemIdleTime() : 0;
+    const events = statusMonitor.update({
+      batteryPercent: bat.percent,
+      isOnAC: bat.onAC,
+      cpuPercent: cpu,
+      idleSeconds: idleSec,
+    }, now);
+    for (const ev of events) brain.onSystemStatusEvent(ev, now);
+  } finally {
+    sensorPollInFlight = false;
+  }
+}
+
+async function pollDockedWindowAsync(now) {
+  if (!dockedWindow || brain.isDragging || dockPollInFlight || !mainWin) return;
+  dockPollInFlight = true;
+  try {
+    const prev = dockedWindow;
+    const wins = await listVisibleWindowsDip();
+    const workAreas = screen.getAllDisplays().map(d => d.workArea);
+    const b = mainWin.getBounds();
+    const updated = WindowDockMonitor.refresh(prev.hwnd, b, wins, workAreas);
+    if (!updated) {
+      dockedWindow = null;
+      brain.isDocked = false;
+      clampToWorkArea();
+      rebuildTrayMenu();
+      return;
+    }
+    if (updated.x !== prev.x || updated.y !== prev.y || updated.width !== prev.width || updated.height !== prev.height) {
+      const dx = updated.x - prev.x;
+      const newY = WindowDockMonitor.perchOriginY(updated, b.height);
+      const minX = updated.x + 6;
+      const maxX = Math.max(minX, updated.x + updated.width - b.width - 6);
+      const newX = Math.round(Math.max(minX, Math.min(maxX, b.x + dx)));
+      mainWin.setBounds({ x: newX, y: Math.round(newY), width: b.width, height: b.height });
+    }
+    dockedWindow = updated;
+  } finally {
+    dockPollInFlight = false;
+  }
 }
 
 function stepLoop() {
@@ -505,19 +716,16 @@ function stepLoop() {
   const dt = Math.min(0.05, Math.max(0.001, now - lastTick));
   lastTick = now;
 
-  // Slow 2s sensor poll: chime + weather refresh + power idle
   if (now - lastSensorPoll >= 2.0) {
     lastSensorPoll = now;
-    if (prefs.chimeEnabled) {
-      const ch = chimeMonitor.poll(new Date());
-      if (ch) brain.onChime(ch, now);
-    }
-    if (prefs.weatherReactionEnabled && Date.now() - lastWeatherTime >= 1800000) {
-      fetchWeather(false);
-    }
+    pollSensorsAsync(now);
   }
 
-  // Teaser 2D cross-monitor chase
+  if (dockedWindow && now - lastDockPoll >= 0.12) {
+    lastDockPoll = now;
+    pollDockedWindowAsync(now);
+  }
+
   if (brain.teaserActive) {
     const pt = screen.getCursorScreenPoint();
     if (teaserWin && !teaserWin.isDestroyed()) {
@@ -525,53 +733,54 @@ function stepLoop() {
     }
     if (!brain.isDragging) {
       const b = mainWin.getBounds();
-      const targetX = pt.x + 38;
-      const targetY = pt.y + 34;
-      const dx = targetX - (b.x + b.width / 2);
-      const dy = targetY - (b.y + 52 + (b.height - 52) / 2);
+      const dx = (pt.x + 38) - (b.x + b.width / 2);
+      const dy = (pt.y + 34) - (b.y + 52 + (b.height - 52) / 2);
       if (brain.stepTeaser(dx, dy, now)) {
         showTeaserToy(false);
         prefs.totalFeeds += 1;
         mainWin.webContents.send('fx-event', { hearts: 5, squash: true });
-        clampToWorkArea();
-        saveOrigin();
-        rebuildTrayMenu();
+        clampToWorkArea(); saveOrigin(); rebuildTrayMenu();
       }
     }
   }
 
-  const idleSec = powerMonitor.getSystemIdleTime ? powerMonitor.getSystemIdleTime() : 0;
-  const state = brain.tick(now, getBioPeriod(), idleSec);
-
+  const state = brain.tick(now, getBioPeriod(), statusMonitor.lastIdleSeconds);
+  const petKind = (activePet && activePet.kind) || 'webmPack';
   const clip = state.clipID ? brain.byID.get(state.clipID) : null;
   const isMoving = state.vx !== 0 || state.vy !== 0;
-  let loopStart = 0, loopEnd = null;
-  let flippedX = false;
+
+  let loopStart = 0, loopEnd = null, flippedX = false;
   if (clip) {
-    if (clip.id === '走路') {
-      loopStart = 2.6; loopEnd = 7.6;
-      flippedX = !state.facingLeft;
-    } else if (clip.id === '开合跳' && isMoving) {
-      loopStart = 1.4; loopEnd = 12.2;
-    } else if (clip.id === '滑雪') {
-      if (isMoving) { loopStart = 2.5; loopEnd = 12.2; }
-      flippedX = !state.facingLeft;
-    }
+    if (clip.id === '走路') { loopStart = 2.6; loopEnd = 7.6; flippedX = !state.facingLeft; }
+    else if (clip.id === '开合跳' && isMoving) { loopStart = 1.4; loopEnd = 12.2; }
+    else if (clip.id === '滑雪') { if (isMoving) { loopStart = 2.5; loopEnd = 12.2; } flippedX = !state.facingLeft; }
   }
 
-  const isAirborne = Math.abs(state.vy) > 25;
-  const renderKey = `${clip ? clip.id : ''}|${loopStart}|${loopEnd}|${flippedX}|${edgePeek ? edgePeek.edge : ''}|${state.isDizzy}|${state.isSleeping}|${isAirborne}`;
+  let pawskinSrc = '';
+  if (petKind === 'pawskin' && activePet && activePet.assets) {
+    const a = activePet.assets;
+    if (state.spriteAction === 'wave' && a.pat) pawskinSrc = a.pat;
+    else if (state.spriteAction === 'jump' && a.drag) pawskinSrc = a.drag;
+    else if ((state.spriteAction === 'wait' || state.spriteAction === 'fail') && a.rest) pawskinSrc = a.rest;
+    else pawskinSrc = a.idle || '';
+  }
+
+  const isAirborne = !dockedWindow && Math.abs(state.vy) > 25;
+  const renderKey = `${petKind}|${activePet ? activePet.id : ''}|${clip ? clip.id : ''}|${state.spriteAction}|${loopStart}|${loopEnd}|${flippedX}|${edgePeek ? edgePeek.edge : ''}|${state.isDizzy}|${state.isSleeping}|${state.isGrooving}|${isAirborne}`;
   if (renderKey !== lastSentRenderKey) {
     lastSentRenderKey = renderKey;
     mainWin.webContents.send('render-state', {
-      coverURL,
+      petKind,
+      coverURL: (activePet && activePet.coverURL) || '',
+      sheetURL: (activePet && activePet.sheetURL) || '',
+      pawskinSrc,
       videoURL: clip ? clip.url : null,
-      loopStart,
-      loopEnd,
-      flippedX,
+      spriteAction: state.spriteAction,
+      loopStart, loopEnd, flippedX,
       peekEdge: edgePeek ? edgePeek.edge : null,
       isDizzy: state.isDizzy,
       isSleeping: state.isSleeping,
+      isGrooving: state.isGrooving,
       isAirborne,
     });
   }
@@ -581,16 +790,15 @@ function stepLoop() {
     mainWin.webContents.send('show-bubble', { text: state.bubble, duration: dur });
   }
 
-  // Move window only when video is actually playing (zero standing-still slide!)
-  if (isMoving && (!clip || videoReady) && !brain.isDragging) {
+  const needsVideoReady = (petKind === 'webmPack' && !!clip);
+  if (isMoving && (!needsVideoReady || videoReady) && !brain.isDragging) {
     const b = mainWin.getBounds();
     let nx = b.x + state.vx * dt;
     let ny = b.y + state.vy * dt;
 
     if (brain.teaserActive) {
       const cx = nx + b.width / 2, cy = ny + b.height / 2;
-      const all = screen.getAllDisplays();
-      const insideAny = all.some(d =>
+      const insideAny = screen.getAllDisplays().some(d =>
         cx >= d.bounds.x && cx <= d.bounds.x + d.bounds.width &&
         cy >= d.bounds.y && cy <= d.bounds.y + d.bounds.height
       );
@@ -598,6 +806,16 @@ function stepLoop() {
         const wa = displayForBounds(b).bounds;
         nx = Math.max(wa.x - b.width * 0.25, Math.min(wa.x + wa.width - b.width * 0.75, nx));
         ny = Math.max(wa.y - b.height * 0.15, Math.min(wa.y + wa.height - b.height * 0.85, ny));
+      }
+    } else if (dockedWindow) {
+      const minX = dockedWindow.x + 6;
+      const maxX = dockedWindow.x + dockedWindow.width - b.width - 6;
+      ny = b.y;
+      if (maxX > minX + 12) {
+        if (nx <= minX) { nx = minX; brain.hitWall(true, now); }
+        else if (nx >= maxX) { nx = maxX; brain.hitWall(false, now); }
+      } else {
+        nx = b.x;
       }
     } else {
       const wa = displayForBounds(b).workArea;
@@ -612,26 +830,17 @@ function stepLoop() {
 
 // IPC bindings
 ipcMain.on('set-ignore-mouse', (_ev, ignore) => {
-  if (mainWin && !mainWin.isDestroyed()) {
-    mainWin.setIgnoreMouseEvents(!!ignore, { forward: true });
-  }
+  if (mainWin && !mainWin.isDestroyed()) mainWin.setIgnoreMouseEvents(!!ignore, { forward: true });
 });
-
-ipcMain.on('video-ready', (_ev, ready) => {
-  videoReady = !!ready;
-});
+ipcMain.on('video-ready', (_ev, ready) => { videoReady = !!ready; });
 
 ipcMain.on('pet-pat', (_ev, { zone, isDouble }) => {
   const now = performance.now() / 1000;
-  if (edgePeek && !isDouble) {
-    popOutFromEdge(now);
-    return;
-  }
+  if (edgePeek && !isDouble) { popOutFromEdge(now); return; }
   if (edgePeek) popOutFromEdge(now);
   if (isDouble) stopTeaserSilently(now);
   const res = brain.onPat(now, zone, isDouble);
-  if (res.isFeed) prefs.totalFeeds += 1;
-  else prefs.totalPats += 1;
+  if (res.isFeed) prefs.totalFeeds += 1; else prefs.totalPats += 1;
   savePrefs();
   mainWin.webContents.send('fx-event', { hearts: res.hearts, squash: res.isFeed });
   rebuildTrayMenu();
@@ -642,17 +851,13 @@ ipcMain.on('pet-hover', (_ev, hovering) => {
   if (isHoveringPeek === hovering) return;
   isHoveringPeek = hovering;
   const b = mainWin.getBounds();
-  const x = peekingX(edgePeek.edge, edgePeek.workArea, b.width, hovering);
-  mainWin.setBounds({ x, y: b.y, width: b.width, height: b.height });
+  mainWin.setBounds({ x: peekingX(edgePeek.edge, edgePeek.workArea, b.width, hovering), y: b.y, width: b.width, height: b.height });
 });
 
 ipcMain.on('pet-drag-start', () => {
   const now = performance.now() / 1000;
-  if (edgePeek) {
-    edgePeek = null;
-    isHoveringPeek = false;
-    rebuildTrayMenu();
-  }
+  if (edgePeek) { edgePeek = null; isHoveringPeek = false; rebuildTrayMenu(); }
+  if (dockedWindow) { dockedWindow = null; brain.isDocked = false; rebuildTrayMenu(); }
   spin.reset();
   dragRelX = 0; dragRelY = 0;
   mainWin.webContents.send('show-bubble', { text: '' });
@@ -666,16 +871,15 @@ ipcMain.on('pet-drag-move', (_ev, { dx, dy }) => {
   mainWin.setBounds({ x: Math.round(b.x + dx), y: Math.round(b.y + dy), width: b.width, height: b.height });
   dragRelX += dx; dragRelY += dy;
   brain.onDragVelocity(dx, now);
-  if (spin.push(dragRelX, dragRelY, now)) {
-    brain.onDizzy(now);
-  }
+  if (spin.push(dragRelX, dragRelY, now)) brain.onDizzy(now);
 });
 
-ipcMain.on('pet-drag-end', () => {
+ipcMain.on('pet-drag-end', async () => {
   const now = performance.now() / 1000;
   spin.reset();
   brain.onDragEnd(now);
-  if (!tryEdgePeek(now)) {
+  const snappedWindow = await trySnapToWindowTopBar(now);
+  if (!snappedWindow && !tryEdgePeek(now)) {
     clampToWorkArea();
   }
   saveOrigin();
@@ -693,36 +897,42 @@ ipcMain.on('pet-context-menu', () => {
   Menu.buildFromTemplate(buildMenuTemplate()).popup({ window: mainWin });
 });
 
-// Single-instance lock
+ipcMain.on('city-prompt-submit', (_ev, val) => {
+  prefs.weatherCity = String(val || '').trim();
+  savePrefs();
+  if (cityWin && !cityWin.isDestroyed()) cityWin.close();
+  fetchWeather(true);
+  rebuildTrayMenu();
+});
+
+ipcMain.on('city-prompt-cancel', () => {
+  if (cityWin && !cityWin.isDestroyed()) cityWin.close();
+});
+
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.whenReady().then(() => {
     loadPrefs();
-    const loaded = loadClips();
-    coverURL = loaded.coverURL;
-    clips = loaded.clips;
+    winSensors.start();
+    reloadCatalog();
 
     const now = performance.now() / 1000;
-    brain = new PetBrain(clips, now);
+    brain = new PetBrain([], now);
     brain.mode = prefs.mode;
     brain.bioClockEnabled = prefs.bioClockEnabled;
+    brain.musicReactionEnabled = prefs.musicReactionEnabled;
+    brain.sedentaryReminderEnabled = prefs.sedentaryReminderEnabled;
     brain.weatherReactionEnabled = prefs.weatherReactionEnabled;
-    brain.onLaunch(now);
 
     createWindow();
+    selectPet(prefs.selectedPetID, true);
 
     const trayIconPath = path.join(__dirname, '..', 'assets', 'tray.png');
     tray = new Tray(nativeImage.createFromPath(trayIconPath));
     tray.setToolTip('PawPet (Windows Beta)');
     rebuildTrayMenu();
     tray.on('double-click', toggleVisible);
-
-    powerMonitor.on('on-ac', () => {
-      if (prefs.bioClockEnabled) {
-        brain.triggerClip('放礼花筒', performance.now() / 1000, '插上电源啦！能量满格复活~');
-      }
-    });
 
     if (prefs.weatherReactionEnabled) {
       setTimeout(() => fetchWeather(false), 2500);
@@ -732,10 +942,12 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on('before-quit', () => {
+    winSensors.stop();
     saveOrigin();
   });
 
   app.on('window-all-closed', () => {
+    winSensors.stop();
     app.quit();
   });
 }

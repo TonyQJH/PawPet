@@ -4,10 +4,31 @@ const bubbleEl = document.getElementById('bubble');
 const petBox = document.getElementById('pet-box');
 const shadowEl = document.getElementById('shadow');
 const coverEl = document.getElementById('cover');
+const spriteCanvas = document.getElementById('sprite');
+const spriteCtx = spriteCanvas.getContext('2d');
 const videoEl = document.getElementById('video');
 const fxCanvas = document.getElementById('fx');
 const hitEl = document.getElementById('hit');
 const fxCtx = fxCanvas.getContext('2d');
+
+const CODEX_ROWS = {
+  idle: { row: 0, frames: 6, fps: 6.0 },
+  walkRight: { row: 1, frames: 8, fps: 9.0 },
+  walkLeft: { row: 2, frames: 8, fps: 9.0 },
+  wave: { row: 3, frames: 4, fps: 7.5 },
+  jump: { row: 4, frames: 5, fps: 9.0 },
+  fail: { row: 5, frames: 8, fps: 6.5 },
+  wait: { row: 6, frames: 6, fps: 4.5 },
+  work: { row: 7, frames: 6, fps: 6.0 },
+  review: { row: 8, frames: 6, fps: 6.0 },
+};
+
+let renderMode = 'webmPack'; // 'webmPack' | 'spritesheet' | 'pawskin'
+let spriteSheetImg = null;
+let spriteSheetURL = '';
+let spriteAction = 'idle';
+let spriteFrameIdx = 0;
+let spriteElapsed = 0;
 
 let currentVideoURL = null;
 let loopStart = 0;
@@ -17,6 +38,7 @@ let flippedX = false;
 let peekEdge = null;
 let isDizzy = false;
 let isSleeping = false;
+let isGrooving = false;
 let isAirborne = false;
 let dragTilt = 0;
 let fileHovering = false;
@@ -44,7 +66,6 @@ function setMouseIgnore(ignore) {
   window.pawpet.setIgnoreMouse(ignore);
 }
 
-// Click-through everywhere except inside #hit character silhouette!
 window.addEventListener('pointermove', (e) => {
   if (dragging) return;
   const r = hitEl.getBoundingClientRect();
@@ -66,17 +87,19 @@ window.addEventListener('pointerleave', () => {
   }
 });
 
-// Seamless transparent VP9 WebM video playback with mid-stride loop & zero blank flash
+function stopVideo() {
+  if (!currentVideoURL) return;
+  currentVideoURL = null;
+  isSeeking = false;
+  videoEl.pause();
+  videoEl.style.opacity = '0';
+  window.pawpet.videoReady(false);
+}
+
 function playVideo(url, startSec, endSec) {
   if (!url) {
-    if (currentVideoURL) {
-      currentVideoURL = null;
-      isSeeking = false;
-      videoEl.pause();
-      videoEl.style.opacity = '0';
-      coverEl.style.opacity = '1';
-      window.pawpet.videoReady(false);
-    }
+    stopVideo();
+    coverEl.style.opacity = '1';
     return;
   }
   if (currentVideoURL === url && loopStart === startSec && loopEnd === endSec) {
@@ -89,7 +112,6 @@ function playVideo(url, startSec, endSec) {
   isSeeking = loopStart > 0;
   window.pawpet.videoReady(false);
 
-  // Keep cover visible while switching video so there is never an invisible flash
   videoEl.style.opacity = '0';
   coverEl.style.opacity = '1';
   videoEl.src = url;
@@ -99,12 +121,8 @@ function playVideo(url, startSec, endSec) {
 videoEl.addEventListener('loadeddata', () => {
   if (!currentVideoURL) return;
   if (loopStart > 0) {
-    try {
-      videoEl.currentTime = loopStart;
-    } catch (_) {
-      isSeeking = false;
-      revealAndPlay();
-    }
+    try { videoEl.currentTime = loopStart; }
+    catch (_) { isSeeking = false; revealAndPlay(); }
   } else {
     revealAndPlay();
   }
@@ -112,10 +130,7 @@ videoEl.addEventListener('loadeddata', () => {
 
 videoEl.addEventListener('seeked', () => {
   if (!currentVideoURL) return;
-  if (isSeeking) {
-    isSeeking = false;
-    revealAndPlay();
-  }
+  if (isSeeking) { isSeeking = false; revealAndPlay(); }
 });
 
 videoEl.addEventListener('timeupdate', () => {
@@ -138,26 +153,61 @@ function revealAndPlay() {
   }).catch(() => {});
 }
 
-// Receive state from main process
+function ensureSpritesheet(url) {
+  if (!url || spriteSheetURL === url) return;
+  spriteSheetURL = url;
+  const img = new Image();
+  img.onload = () => {
+    spriteSheetImg = img;
+    const cellW = Math.floor(img.width / 8);
+    const cellH = Math.floor((208 * cellW) / 192);
+    spriteCanvas.width = cellW;
+    spriteCanvas.height = cellH;
+  };
+  img.src = url;
+}
+
 window.pawpet.onRenderState((st) => {
-  if (st.coverURL && coverEl.src !== st.coverURL) {
-    coverEl.src = st.coverURL;
-  }
+  renderMode = st.petKind || 'webmPack';
   flippedX = !!st.flippedX;
   peekEdge = st.peekEdge || null;
   isDizzy = !!st.isDizzy;
   isSleeping = !!st.isSleeping;
+  isGrooving = !!st.isGrooving;
   isAirborne = !!st.isAirborne;
   shadowEl.style.opacity = (dragging || isAirborne || peekEdge) ? '0' : '1';
-  playVideo(st.videoURL, st.loopStart || 0, st.loopEnd || null);
+
+  if (renderMode === 'spritesheet') {
+    stopVideo();
+    coverEl.style.opacity = '0';
+    spriteCanvas.style.opacity = '1';
+    ensureSpritesheet(st.sheetURL);
+    if (st.spriteAction !== spriteAction) {
+      spriteAction = st.spriteAction || 'idle';
+      spriteFrameIdx = 0;
+      spriteElapsed = 0;
+    }
+    window.pawpet.videoReady(true);
+  } else if (renderMode === 'pawskin') {
+    stopVideo();
+    spriteCanvas.style.opacity = '0';
+    coverEl.style.opacity = '1';
+    if (st.pawskinSrc && coverEl.src !== st.pawskinSrc) {
+      coverEl.src = st.pawskinSrc;
+    }
+    window.pawpet.videoReady(true);
+  } else {
+    spriteCanvas.style.opacity = '0';
+    if (st.coverURL && coverEl.src !== st.coverURL) {
+      coverEl.src = st.coverURL;
+    }
+    playVideo(st.videoURL, st.loopStart || 0, st.loopEnd || null);
+  }
 });
 
 window.pawpet.onBubble(({ text, duration }) => {
   if (bubbleTimer) clearTimeout(bubbleTimer);
-  if (!text) {
-    bubbleEl.classList.remove('show');
-    return;
-  }
+  if (!text) { bubbleEl.classList.remove('show'); return; }
   bubbleEl.textContent = text;
   bubbleEl.classList.add('show');
   bubbleTimer = setTimeout(() => bubbleEl.classList.remove('show'), (duration || 3.6) * 1000);
@@ -185,7 +235,6 @@ function spawnHearts(count, now) {
   }
 }
 
-// Mouse drag, multi-zone patting, double-click feeding & right-click context menu
 let dragging = false;
 let downScreenX = 0, downScreenY = 0;
 let lastScreenX = 0, lastScreenY = 0;
@@ -203,7 +252,6 @@ function classifyZone(clientX, clientY) {
 }
 
 hitEl.addEventListener('pointerdown', (e) => {
-  if (e.button === 2) return;
   if (e.button !== 0) return;
   hitEl.setPointerCapture(e.pointerId);
   downScreenX = lastScreenX = e.screenX;
@@ -234,16 +282,13 @@ hitEl.addEventListener('pointermove', (e) => {
 
 hitEl.addEventListener('pointerup', (e) => {
   if (e.button !== 0) return;
-  if (hitEl.hasPointerCapture(e.pointerId)) {
-    hitEl.releasePointerCapture(e.pointerId);
-  }
+  if (hitEl.hasPointerCapture(e.pointerId)) hitEl.releasePointerCapture(e.pointerId);
   if (dragMoved) {
     dragMoved = false;
     dragging = false;
     window.pawpet.dragEnd();
   } else {
-    const zone = classifyZone(e.clientX, e.clientY);
-    window.pawpet.pat(zone, e.detail >= 2);
+    window.pawpet.pat(classifyZone(e.clientX, e.clientY), e.detail >= 2);
   }
 });
 
@@ -252,15 +297,8 @@ hitEl.addEventListener('contextmenu', (e) => {
   window.pawpet.contextMenu();
 });
 
-// Read-only File Drag & Drop onto pet
-window.addEventListener('dragover', (e) => {
-  e.preventDefault();
-  fileHovering = true;
-  setMouseIgnore(false);
-});
-window.addEventListener('dragleave', () => {
-  fileHovering = false;
-});
+window.addEventListener('dragover', (e) => { e.preventDefault(); fileHovering = true; setMouseIgnore(false); });
+window.addEventListener('dragleave', () => { fileHovering = false; });
 window.addEventListener('drop', (e) => {
   e.preventDefault();
   fileHovering = false;
@@ -277,7 +315,6 @@ window.addEventListener('drop', (e) => {
   }
 });
 
-// 60Hz transforms + FX canvas (hearts, dizzy stars, sleeping zZ)
 let lastFXTime = performance.now() / 1000;
 function drawStar(cx, cy, r, spin) {
   fxCtx.save();
@@ -304,7 +341,23 @@ function frameLoop() {
   const dt = Math.min(0.05, Math.max(0.001, now - lastFXTime));
   lastFXTime = now;
 
-  // Squash bounce
+  // Codex spritesheet UV frame animation
+  if (renderMode === 'spritesheet' && spriteSheetImg) {
+    const meta = CODEX_ROWS[spriteAction] || CODEX_ROWS.idle;
+    spriteElapsed += dt;
+    const delay = 1 / meta.fps;
+    if (spriteElapsed >= delay) {
+      spriteElapsed %= delay;
+      spriteFrameIdx = (spriteFrameIdx + 1) % meta.frames;
+    }
+    const cw = spriteCanvas.width, ch = spriteCanvas.height;
+    const maxRows = Math.max(1, Math.floor(spriteSheetImg.height / ch));
+    const row = Math.min(meta.row, maxRows - 1);
+    spriteCtx.clearRect(0, 0, cw, ch);
+    spriteCtx.drawImage(spriteSheetImg, spriteFrameIdx * cw, row * ch, cw, ch, 0, 0, cw, ch);
+  }
+
+  // Elastic squash bounce
   const sqAge = now - squashStart;
   if (sqAge >= 0 && sqAge < 0.34) {
     const p = sqAge / 0.34;
@@ -327,7 +380,7 @@ function frameLoop() {
   const rot = dragTilt + peekAngle + dizzyAngle;
   petBox.style.transform = `translateX(${shiftX.toFixed(2)}px) rotate(${rot.toFixed(4)}rad) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
 
-  // Draw FX
+  // FX overlay (dizzy stars, sleeping zZ, music ♪ ♫ ♬ notes, hearts ♥)
   fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   const bodyH = window.innerHeight - 52;
 
@@ -366,6 +419,27 @@ function frameLoop() {
       const ch = i === 0 ? 'z' : 'Z';
       fxCtx.strokeText(ch, x, y);
       fxCtx.fillText(ch, x, y);
+    }
+  }
+
+  if (isGrooving && !isDizzy) {
+    const notes = ['♪', '♫', '♬'];
+    const cols = ['87,163,252', '245,112,173', '143,117,250'];
+    const cycle = (now % 2.4) / 2.4;
+    for (let i = 0; i < 3; i++) {
+      const p = (cycle + i * 0.333) % 1;
+      const a = Math.sin(p * Math.PI) * 0.92;
+      const side = i % 2 === 0 ? 1 : -1;
+      const sway = Math.sin(p * Math.PI * 2.5 + i) * 7;
+      const x = window.innerWidth / 2 + side * (bodyH * 0.28) + sway;
+      const y = 52 + bodyH * 0.42 - p * (bodyH * 0.32);
+      const sz = Math.max(12, bodyH * (0.095 + 0.025 * p));
+      fxCtx.font = `bold ${sz.toFixed(1)}px sans-serif`;
+      fxCtx.lineWidth = 3;
+      fxCtx.strokeStyle = `rgba(255,255,255,${(a * 0.95).toFixed(2)})`;
+      fxCtx.fillStyle = `rgba(${cols[i]},${a.toFixed(2)})`;
+      fxCtx.strokeText(notes[i], x - sz / 2, y);
+      fxCtx.fillText(notes[i], x - sz / 2, y);
     }
   }
 

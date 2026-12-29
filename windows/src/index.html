@@ -38,18 +38,18 @@
     background: rgba(0, 0, 0, 0.15);
     pointer-events: none; transition: opacity 0.12s;
   }
-  #cover, #video {
+  #cover, #video, #sprite {
     position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
     height: 94%; width: auto; max-width: 100%;
     object-fit: contain; pointer-events: none;
   }
-  #video { opacity: 0; }
+  #video, #sprite { opacity: 0; }
   #fx {
     position: absolute; inset: 0; pointer-events: none; z-index: 20;
   }
   #hit {
     position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
-    width: 52%; height: calc((100% - 52px) * 0.88);
+    width: 56%; height: calc((100% - 52px) * 0.88);
     border-radius: 42%;
     cursor: grab; z-index: 15;
   }
@@ -62,6 +62,7 @@
   <div id="pet-box">
     <div id="shadow"></div>
     <img id="cover" alt="" draggable="false">
+    <canvas id="sprite"></canvas>
     <video id="video" muted playsinline preload="auto"></video>
   </div>
   <canvas id="fx"></canvas>

@@ -23,11 +23,11 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run Windows unit tests
+      - name: Run Windows 1:1 unit tests
         working-directory: windows
         run: npm test
 
-      - name: Download 大肥鱼 VP9 WebM asset pack (dsh1-lite + core clips)
+      - name: Download 大肥鱼 183-action VP9 WebM pack (16 core + 167 dsh1-lite)
         shell: pwsh
         run: |
           $dest = "windows/assets/pets/dsh-dafeiyu"
@@ -38,17 +38,24 @@ jobs:
           Expand-Archive -Path "dsh1-lite.zip" -DestinationPath $dest -Force
           Remove-Item "dsh1-lite.zip" -Force
 
-          Write-Host "Downloading core expressive WebM clips from PC2005-cloud/dsh-pet..."
+          Write-Host "Downloading all 16 core expressive WebM clips from PC2005-cloud/dsh-pet..."
           $coreNames = @(
             "待机呼吸休闲",
             "工作状态-思考冒泡",
             "写代码",
+            "工作状态-清点归档",
             "吃Token",
             "鲸鱼吐泡泡特效",
             "点击回应-元气挥手",
+            "点击回应-开心跃动",
+            "工作状态-雀跃庆祝",
             "超大伸懒腰",
             "哈欠连天",
-            "工作状态-雀跃庆祝"
+            "工作状态-垂头叹气冒汗",
+            "工作状态-原地踱步张望",
+            "点击回应-傲娇生气",
+            "碰撞回应-眩晕扶额",
+            "被鼠标拖拽悬空反馈"
           )
           foreach ($name in $coreNames) {
             $enc = [System.Uri]::EscapeDataString("$name.webm")
@@ -63,7 +70,7 @@ jobs:
 
           $count = (Get-ChildItem -Path $dest -Recurse -Filter "*.webm").Count
           Write-Host "Total bundled Windows WebM animations: $count"
-          if ($count -lt 150) { throw "Expected >= 150 WebM animations, got $count" }
+          if ($count -lt 175) { throw "Expected >= 175 WebM animations, got $count" }
 
       - name: Install dependencies & build portable Windows x64 app
         working-directory: windows

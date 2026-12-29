@@ -16,3 +16,9 @@ contextBridge.exposeInMainWorld('pawpet', {
   fileDrop: (name, sizeBytes) => ipcRenderer.send('pet-file-drop', { name, sizeBytes }),
   videoReady: (ready) => ipcRenderer.send('video-ready', !!ready),
 });
+
+contextBridge.exposeInMainWorld('cityPrompt', {
+  onInit: (cb) => ipcRenderer.on('init-city', (_ev, val) => cb(val)),
+  submit: (val) => ipcRenderer.send('city-prompt-submit', String(val || '')),
+  cancel: () => ipcRenderer.send('city-prompt-cancel'),
+});

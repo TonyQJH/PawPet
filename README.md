@@ -4,7 +4,7 @@
 
 > **平台进度**：
 > - **macOS 版**：正式可用（Apple Silicon & Intel 通用，已实机完整验证）
-> - **Windows 版（Beta 测试版 🧪）**：已提供免安装便携 `.zip` 测试包（通过 GitHub Actions 在 Windows 环境自动构建），**由于作者暂无 Windows 实机，暂不保障一定能正常使用**，欢迎 Windows 同学尝鲜并在 [Issues](https://github.com/TonyQJH/PawPet/issues) 反馈问题；完整打磨版仍在严肃开发中 🚧！
+> - **Windows 版（Beta 测试版 🧪 · 已 1:1 对齐 macOS 全部功能）**：已内置全套 **183 个原版高清动作**，完整移植听歌蹦迪、吸附窗口顶栏、电脑状态彩蛋、久坐提醒、多宠物/`.pawskin` 导入等全部特性（由 GitHub Actions `windows-latest` 自动构建）。**由于作者暂无 Windows 实机，仍需真实用户测试，不保障在所有电脑上完美运行**，欢迎 Windows 同学尝鲜并在 [Issues](https://github.com/TonyQJH/PawPet/issues) 反馈！
 >
 > **⚠️ 重要声明（严禁商业化）**：本项目完全免费开源，所有代码与内嵌的角色立绘、动画动作素材均遵循 **CC BY-NC-SA 4.0** 协议，**严禁任何形式的商业化使用、付费售卖、捆绑变现或二次商业分发**。向所有原素材创作者致以最诚挚的感谢！
 
@@ -87,5 +87,5 @@ PawPet 能这么可爱，全靠开源社区各位创作者的无私分享，在�
 ## 🚧 Roadmap
 
 - [x] macOS 原生版（Apple Silicon + Intel 通用，183 套大肥鱼高清动作）
-- [x] Windows Beta 测试版（GitHub Actions 自动构建便携 `.zip`，不保障可用性，欢迎反馈）
-- [ ] **Windows 正式版 & 听歌/窗口顶栏深度联动（正在严肃开发中！）**
+- [x] Windows Beta 测试版（已 1:1 对齐 macOS 全部 183 动作与智能陪伴功能，待 Windows 实机测试反馈）
+- [ ] 根据 Windows 实机测试反馈持续打磨至稳定正式版
