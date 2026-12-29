@@ -1,0 +1,94 @@
+name: Build Windows Beta
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag to attach Windows Beta zip (leave empty to skip upload)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-beta:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run Windows unit tests
+        working-directory: windows
+        run: npm test
+
+      - name: Download 大肥鱼 VP9 WebM asset pack (dsh1-lite + core clips)
+        shell: pwsh
+        run: |
+          $dest = "windows/assets/pets/dsh-dafeiyu"
+          New-Item -ItemType Directory -Force -Path "$dest/core" | Out-Null
+
+          Write-Host "Downloading dsh1-lite.zip (167 VP9 transparent WebM animations)..."
+          Invoke-WebRequest -Uri "https://github.com/shenliuyu18/dafeiyu-pet-assets/releases/download/packs-1.0.1/dsh1-lite.zip" -OutFile "dsh1-lite.zip"
+          Expand-Archive -Path "dsh1-lite.zip" -DestinationPath $dest -Force
+          Remove-Item "dsh1-lite.zip" -Force
+
+          Write-Host "Downloading core expressive WebM clips from PC2005-cloud/dsh-pet..."
+          $coreNames = @(
+            "待机呼吸休闲",
+            "工作状态-思考冒泡",
+            "写代码",
+            "吃Token",
+            "鲸鱼吐泡泡特效",
+            "点击回应-元气挥手",
+            "超大伸懒腰",
+            "哈欠连天",
+            "工作状态-雀跃庆祝"
+          )
+          foreach ($name in $coreNames) {
+            $enc = [System.Uri]::EscapeDataString("$name.webm")
+            $url = "https://raw.githubusercontent.com/PC2005-cloud/dsh-pet/main/dsh-pet/assets/webm/$enc"
+            try {
+              Invoke-WebRequest -Uri $url -OutFile "$dest/core/$name.webm" -TimeoutSec 20
+              Write-Host "  OK: $name.webm"
+            } catch {
+              Write-Host "  Skip optional core clip $name.webm: $_"
+            }
+          }
+
+          $count = (Get-ChildItem -Path $dest -Recurse -Filter "*.webm").Count
+          Write-Host "Total bundled Windows WebM animations: $count"
+          if ($count -lt 150) { throw "Expected >= 150 WebM animations, got $count" }
+
+      - name: Install dependencies & build portable Windows x64 app
+        working-directory: windows
+        run: |
+          npm install
+          npm run build:win
+
+      - name: Verify PawPet.exe & package portable zip
+        shell: pwsh
+        run: |
+          $unpacked = "windows/dist-win/win-unpacked"
+          if (!(Test-Path "$unpacked/PawPet.exe")) { throw "PawPet.exe not found!" }
+          $outZip = "PawPet-v1.0.0-Windows-Beta-x64.zip"
+          Compress-Archive -Path "$unpacked/*" -DestinationPath $outZip -Force
+          Get-Item $outZip | Select-Object Name, Length
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawPet-v1.0.0-Windows-Beta-x64
+          path: PawPet-v1.0.0-Windows-Beta-x64.zip
+
+      - name: Attach Windows Beta zip to GitHub Release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.release_tag }}" "PawPet-v1.0.0-Windows-Beta-x64.zip" --clobber

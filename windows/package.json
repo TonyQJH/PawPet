@@ -1,0 +1,40 @@
+{
+  "name": "pawpet-windows",
+  "version": "1.0.0-beta.1",
+  "description": "PawPet Desktop Pet (Windows Beta, Non-Commercial Only)",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/brain.test.js",
+    "build:win": "electron-builder --win dir --x64"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.jinhuqi.pawpet",
+    "productName": "PawPet",
+    "directories": {
+      "output": "dist-win"
+    },
+    "files": [
+      "src/**/*",
+      "assets/icon.png",
+      "assets/tray.png",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "assets/pets",
+        "to": "pets",
+        "filter": ["**/*"]
+      }
+    ],
+    "win": {
+      "target": ["dir"],
+      "icon": "assets/icon.png"
+    }
+  }
+}

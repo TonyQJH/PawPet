@@ -2,7 +2,9 @@
 
 一款轻量、丝滑的原生桌面电子宠物（现已发布 **macOS** 版，内置「大肥鱼」全套 **183 个原版高清动作**）。
 
-> **平台进度**：macOS 版本已可用（Apple Silicon & Intel 通用）；**Windows 版本正在严肃开发中** 🚧，敬请期待！
+> **平台进度**：
+> - **macOS 版**：正式可用（Apple Silicon & Intel 通用，已实机完整验证）
+> - **Windows 版（Beta 测试版 🧪）**：已提供免安装便携 `.zip` 测试包（通过 GitHub Actions 在 Windows 环境自动构建），**由于作者暂无 Windows 实机，暂不保障一定能正常使用**，欢迎 Windows 同学尝鲜并在 [Issues](https://github.com/TonyQJH/PawPet/issues) 反馈问题；完整打磨版仍在严肃开发中 🚧！
 >
 > **⚠️ 重要声明（严禁商业化）**：本项目完全免费开源，所有代码与内嵌的角色立绘、动画动作素材均遵循 **CC BY-NC-SA 4.0** 协议，**严禁任何形式的商业化使用、付费售卖、捆绑变现或二次商业分发**。向所有原素材创作者致以最诚挚的感谢！
 
@@ -31,11 +33,12 @@
 
 ---
 
-## 📦 下载与安装（无需 `.dmg`，直接拖进应用程序）
+## 📦 下载与安装
 
-前往本仓库的 [**Releases 页面**](https://github.com/TonyQJH/PawPet/releases) 下载最新版 `.zip` 安装包（已内置全套 183 动作大肥鱼，开箱即用）：
+前往本仓库的 [**Releases 页面**](https://github.com/TonyQJH/PawPet/releases) 下载对应系统的 `.zip` 包（均已内置大肥鱼高清动作，开箱即用）：
 
-1. 双击解压 `PawPet-v1.0.0-macOS-Universal.zip`，得到 **`PawPet.app`**。
+### macOS（无需 `.dmg`，直接拖进应用程序）
+1. 下载 **`PawPet-v1.0.0-macOS-Universal.zip`** 并双击解压，得到 **`PawPet.app`**。
 2. 直接把 **`PawPet.app`** 拖进 **「应用程序」(`/Applications`)** 文件夹。
 3. 双击打开即可在桌面与顶部菜单栏看到大肥鱼 🐟！
 
@@ -43,6 +46,13 @@
 > ```bash
 > xattr -cr /Applications/PawPet.app
 > ```
+
+### Windows（🧪 Beta 尝鲜版 · 暂不保障可用性）
+> ⚠️ **免责说明**：Windows 版为云端 CI 自动编译打包的 **Beta 测试版**，作者本地没有 Windows 实机环境，**无法保证在你的电脑上 100% 正常运行**（如遇透明边框、杀软误报或闪退欢迎提 Issue 帮我们一起完善！）。
+
+1. 下载 **`PawPet-v1.0.0-Windows-Beta-x64.zip`** 并解压到任意文件夹（免安装、绿色便携）。
+2. 双击文件夹里的 **`PawPet.exe`** 运行（如 Windows SmartScreen 弹窗，点「更多信息 → 仍要运行」）。
+3. 右键桌宠或点击右下角系统托盘图标 🐟 即可切换动作、开启逗鱼模式、设置天气城市或退出。
 
 ---
 
@@ -77,4 +87,5 @@ PawPet 能这么可爱，全靠开源社区各位创作者的无私分享，在�
 ## 🚧 Roadmap
 
 - [x] macOS 原生版（Apple Silicon + Intel 通用，183 套大肥鱼高清动作）
-- [ ] **Windows 原生版（正在严肃开发中！）**
+- [x] Windows Beta 测试版（GitHub Actions 自动构建便携 `.zip`，不保障可用性，欢迎反馈）
+- [ ] **Windows 正式版 & 听歌/窗口顶栏深度联动（正在严肃开发中！）**

@@ -2,3 +2,6 @@
 dist/
 .DS_Store
 *.swp
+windows/node_modules/
+windows/dist-win/
+windows/assets/pets/
