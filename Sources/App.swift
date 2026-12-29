@@ -49,10 +49,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
             backing: .buffered, defer: false
         )
         panel.isOpaque = false
-        // Non-zero micro-alpha (0.001 -> 0/255 visually invisible!) prevents macOS WindowServer from
-        // punching click-through holes over hardware AVPlayerLayer (.mov) video surfaces;
-        // empty margins around the character are kept click-through via dynamic panel.ignoresMouseEvents!
-        panel.backgroundColor = NSColor(white: 0, alpha: 0.001)
+        panel.backgroundColor = .clear
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
@@ -457,29 +454,20 @@ final class PetApp: NSObject, NSApplicationDelegate {
         dockedWindow = updated
     }
 
-    private func updateMouseHitThrough() {
-        guard !petView.isDragging && !petView.isMenuOpen else {
-            if panel.ignoresMouseEvents { panel.ignoresMouseEvents = false }
-            return
-        }
-        let mouse = NSEvent.mouseLocation
-        let overChar = petView.isScreenPointOverCharacter(mouse)
-        let shouldIgnore = !overChar
-        if panel.ignoresMouseEvents != shouldIgnore {
-            panel.ignoresMouseEvents = shouldIgnore
-        }
-        if let target = edgePeek, isHoveringPeek != overChar {
-            isHoveringPeek = overChar
-            let nextX = ScreenEdgeDock.peekingOriginX(
-                for: target.edge, area: target.visibleArea,
-                petWidth: panel.frame.width, hovered: overChar
-            )
-            let dest = CGRect(x: nextX, y: panel.frame.minY,
-                              width: panel.frame.width, height: panel.frame.height)
-            NSAnimationContext.runAnimationGroup { ctx in
-                ctx.duration = 0.16
-                panel.animator().setFrame(dest, display: true)
-            }
+    private func updateEdgePeekHover() {
+        guard let target = edgePeek, !petView.isDragging else { return }
+        let overChar = petView.isScreenPointOverCharacter(NSEvent.mouseLocation)
+        guard isHoveringPeek != overChar else { return }
+        isHoveringPeek = overChar
+        let nextX = ScreenEdgeDock.peekingOriginX(
+            for: target.edge, area: target.visibleArea,
+            petWidth: panel.frame.width, hovered: overChar
+        )
+        let dest = CGRect(x: nextX, y: panel.frame.minY,
+                          width: panel.frame.width, height: panel.frame.height)
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.16
+            panel.animator().setFrame(dest, display: true)
         }
     }
 
@@ -489,7 +477,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
         lastTickTime = now
         guard prefs.visible, let sheet else { return }
 
-        updateMouseHitThrough()
+        updateEdgePeekHover()
         pollSensorsIfNeeded(now: now)
         updateDockedWindowTracking(now: now)
 
@@ -557,7 +545,8 @@ final class PetApp: NSObject, NSApplicationDelegate {
                     frameElapsed = frameElapsed.truncatingRemainder(dividingBy: delay)
                     frameIndex = (frameIndex + 1) % count
                 }
-                if let nextFrame = sheet.frame(for: currentAction, index: frameIndex) {
+                if let nextFrame = sheet.frame(for: currentAction, index: frameIndex)
+                    ?? (actionChanged ? sheet.firstFrameSync(for: currentAction) : nil) {
                     petView.currentFrame = nextFrame
                 }
             }

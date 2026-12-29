@@ -1,7 +1,9 @@
 import AppKit
 import AVFoundation
 import CoreGraphics
+import CoreVideo
 import QuartzCore
+import VideoToolbox
 
 @MainActor
 final class PetView: NSView {
@@ -19,28 +21,39 @@ final class PetView: NSView {
     var onDragMove: ((CGPoint, CGPoint, TimeInterval) -> Void)?
     var onDragEnd: (() -> Void)?
     var onFileDrop: ((DroppedItemInfo) -> Void)?
-    var onHoverChanged: ((Bool) -> Void)?
     var onContextMenu: (() -> NSMenu)?
 
+    // Unified single-layer renderer!
+    // BOTH WebP sequences/spritesheets AND hardware-decoded HEVC-with-Alpha .mov frames
+    // render as real alpha CGImages directly into `spriteLayer.contents`.
+    // Result:
+    //  1) 100% native macOS per-pixel alpha hit-testing (right-click & left-click ALWAYS hit visible pixels,
+    //     transparent outer margins ALWAYS pass through — zero AVPlayerLayer click-through holes!)
+    //  2) Zero flash on click or video switch (holds previous frame until new frame is decoded, then swaps atomically!)
     private let shadowLayer = CAShapeLayer()
     private let spriteLayer = CALayer()
-    private let playerLayer = AVPlayerLayer()
-    private let player = AVPlayer()
     private let fxView: FXOverlayView
 
-    private(set) var isMenuOpen = false
-    private(set) var characterHitRect: CGRect = .zero
-
+    private let player = AVPlayer()
+    private var videoOutput: AVPlayerItemVideoOutput?
     private var activeVideoURL: URL?
     private var videoLoopStart: Double = 0
     private var videoLoopEnd: Double?
     private var isSeekingVideo = false
+    private var hasDisplayedCurrentVideo = false
     private var loopObserver: Any?
     private var endObserver: NSObjectProtocol?
-    private var readyObservation: NSKeyValueObservation?
+
+    private var showingVideoFrame = false
+    private var lastLayoutPixelW = 412
+    private var lastLayoutPixelH = 344
+    private(set) var characterHitRect: CGRect = .zero
+    private var spriteBoxRect: CGRect = .zero
+
+    private static let fullUV = CGRect(x: 0, y: 0, width: 1, height: 1)
 
     var isVideoPlaying: Bool {
-        activeVideoURL != nil && !isSeekingVideo && !playerLayer.isHidden && player.rate > 0
+        activeVideoURL != nil && !isSeekingVideo && hasDisplayedCurrentVideo && player.rate > 0
     }
 
     var currentFrame: PetFrame? {
@@ -48,13 +61,17 @@ final class PetView: NSView {
             guard let frame = currentFrame else { return }
             let sameImage = (oldValue?.image === frame.image)
             let sameRect = (oldValue?.contentsRect == frame.contentsRect)
-            let sameAspect = (oldValue?.pixelWidth == frame.pixelWidth && oldValue?.pixelHeight == frame.pixelHeight)
-            guard !sameImage || !sameRect else { return }
+            let modeChanged = showingVideoFrame
+            let sizeChanged = (lastLayoutPixelW != frame.pixelWidth || lastLayoutPixelH != frame.pixelHeight)
+            guard !sameImage || !sameRect || modeChanged else { return }
+            showingVideoFrame = false
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            if !sameImage { spriteLayer.contents = frame.image }
+            spriteLayer.contents = frame.image
             spriteLayer.contentsRect = frame.contentsRect
-            if !sameAspect { layoutSpriteBox(frame: frame) }
+            if modeChanged || sizeChanged {
+                layoutSpriteBox(pixelW: frame.pixelWidth, pixelH: frame.pixelHeight, isVideo: false)
+            }
             CATransaction.commit()
         }
     }
@@ -133,7 +150,6 @@ final class PetView: NSView {
     private var squashStart: TimeInterval = -10
     private var squashScaleX: CGFloat = 1
     private var squashScaleY: CGFloat = 1
-    private var spriteBoxRect: CGRect = .zero
 
     override init(frame frameRect: NSRect) {
         fxView = FXOverlayView(frame: NSRect(origin: .zero, size: frameRect.size))
@@ -152,33 +168,14 @@ final class PetView: NSView {
 
         player.isMuted = true
         player.actionAtItemEnd = .none
-        playerLayer.player = player
-        playerLayer.backgroundColor = NSColor.clear.cgColor
-        playerLayer.isOpaque = false
-        playerLayer.videoGravity = .resizeAspect
-        playerLayer.anchorPoint = CGPoint(x: 0.5, y: 0.15)
-        playerLayer.isHidden = true
-        layer?.addSublayer(playerLayer)
 
+        fxView.wantsLayer = true
+        fxView.layer?.backgroundColor = NSColor.clear.cgColor
         fxView.autoresizingMask = [.width, .height]
         addSubview(fxView)
 
         registerForDraggedTypes([.fileURL, .string])
-        addTrackingArea(NSTrackingArea(
-            rect: .zero,
-            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        ))
         layoutLayers()
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        onHoverChanged?(true)
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        onHoverChanged?(false)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -190,7 +187,8 @@ final class PetView: NSView {
         layoutLayers()
     }
 
-    // Play hardware-accelerated HEVC-with-Alpha .mov cleanly (zero flicker, optional mid-stride loop)
+    // Hardware-decoded HEVC-with-Alpha .mov -> BGRA CVPixelBuffer -> CGImage in spriteLayer!
+    // Never hides or clears spriteLayer while switching; holds last frame until new frame arrives (0ms flash!).
     func playVideo(url: URL, loopStart: Double = 0, loopEnd: Double? = nil) {
         if activeVideoURL == url && videoLoopStart == loopStart && videoLoopEnd == loopEnd {
             if !isSeekingVideo && player.rate == 0 { player.play() }
@@ -201,30 +199,17 @@ final class PetView: NSView {
         videoLoopStart = loopStart
         videoLoopEnd = loopEnd
         isSeekingVideo = (loopStart > 0)
-
-        // Show crisp fallback spriteLayer while switching items/seeking so Video A -> Video B never flashes blank!
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        playerLayer.isHidden = true
-        spriteLayer.isHidden = false
-        CATransaction.commit()
+        hasDisplayedCurrentVideo = false
 
         let item = AVPlayerItem(url: url)
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
+        ])
+        item.add(output)
+        videoOutput = output
+
         player.pause()
         player.replaceCurrentItem(with: item)
-
-        // Keep spriteLayer visible until seek finished AND first GPU video frame is actually ready!
-        readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
-            guard layer.isReadyForDisplay else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.activeVideoURL == url, !self.isSeekingVideo else { return }
-                CATransaction.begin()
-                CATransaction.setDisableActions(true)
-                self.playerLayer.isHidden = false
-                self.spriteLayer.isHidden = true
-                CATransaction.commit()
-            }
-        }
 
         if let endSec = loopEnd {
             let boundary = NSValue(time: CMTime(seconds: endSec, preferredTimescale: 600))
@@ -250,18 +235,11 @@ final class PetView: NSView {
 
         if loopStart > 0 {
             player.seek(to: CMTime(seconds: loopStart, preferredTimescale: 600),
-                        toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+                        toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self, self.activeVideoURL == url else { return }
                     self.isSeekingVideo = false
                     self.player.play()
-                    if finished || self.playerLayer.isReadyForDisplay {
-                        CATransaction.begin()
-                        CATransaction.setDisableActions(true)
-                        self.playerLayer.isHidden = false
-                        self.spriteLayer.isHidden = true
-                        CATransaction.commit()
-                    }
                 }
             }
         } else {
@@ -273,13 +251,35 @@ final class PetView: NSView {
         guard activeVideoURL != nil else { return }
         clearVideoObservers()
         activeVideoURL = nil
+        videoOutput = nil
         isSeekingVideo = false
+        hasDisplayedCurrentVideo = false
         player.pause()
         player.replaceCurrentItem(with: nil)
+    }
+
+    private func pumpVideoFrame() {
+        guard activeVideoURL != nil, !isSeekingVideo, let output = videoOutput else { return }
+        let itemTime = output.itemTime(forHostTime: CACurrentMediaTime())
+        guard itemTime.isValid, output.hasNewPixelBuffer(forItemTime: itemTime),
+              let pb = output.copyPixelBuffer(forItemTime: itemTime, itemTimeForDisplay: nil) else { return }
+
+        var cgImg: CGImage?
+        guard VTCreateCGImageFromCVPixelBuffer(pb, options: nil, imageOut: &cgImg) == noErr,
+              let cg = cgImg else { return }
+
+        let modeChanged = !showingVideoFrame
+        let sizeChanged = (lastLayoutPixelW != cg.width || lastLayoutPixelH != cg.height)
+        showingVideoFrame = true
+        hasDisplayedCurrentVideo = true
+
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        playerLayer.isHidden = true
-        spriteLayer.isHidden = false
+        spriteLayer.contents = cg
+        spriteLayer.contentsRect = Self.fullUV
+        if modeChanged || sizeChanged {
+            layoutSpriteBox(pixelW: cg.width, pixelH: cg.height, isVideo: true)
+        }
         CATransaction.commit()
     }
 
@@ -292,43 +292,52 @@ final class PetView: NSView {
             NotificationCenter.default.removeObserver(end)
             endObserver = nil
         }
-        readyObservation?.invalidate()
-        readyObservation = nil
     }
 
-    private func layoutSpriteBox(frame: PetFrame?) {
+    private func baseCharacterBox(aspect: CGFloat) -> (drawW: CGFloat, drawH: CGFloat, padBottom: CGFloat) {
         let padTop = bounds.height * 0.12
         let padBottom = bounds.height * 0.04
         let maxW = bounds.width * 0.94
         let maxH = bounds.height - padTop - padBottom
-        let aspect = frame.map { CGFloat($0.pixelWidth) / max(1, CGFloat($0.pixelHeight)) } ?? (412.0 / 344.0)
         var drawW = maxW
         var drawH = drawW / aspect
         if drawH > maxH {
             drawH = maxH
             drawW = drawH * aspect
         }
-        spriteLayer.bounds = CGRect(origin: .zero, size: CGSize(width: drawW, height: drawH))
-        spriteLayer.position = CGPoint(x: bounds.midX, y: padBottom + drawH * 0.15)
-        spriteBoxRect = CGRect(x: bounds.midX - drawW / 2, y: padBottom, width: drawW, height: drawH)
+        return (drawW, drawH, padBottom)
+    }
 
-        // Character silhouette hit box in view coordinates (used for exact click-through outside her body!)
-        let hitW = drawW * 0.78
-        let hitH = drawH * 0.90
-        characterHitRect = CGRect(x: bounds.midX - hitW / 2, y: padBottom, width: hitW, height: hitH)
+    private func layoutSpriteBox(pixelW: Int, pixelH: Int, isVideo: Bool) {
+        lastLayoutPixelW = pixelW
+        lastLayoutPixelH = pixelH
 
-        // Match 640×360 MOV character height & foot baseline seamlessly with 412×344 WebP!
-        let vidH = drawH
-        let vidW = min(bounds.width, vidH * (16.0 / 9.0))
-        let footShift = drawH * 0.084
-        playerLayer.bounds = CGRect(origin: .zero, size: CGSize(width: vidW, height: vidH))
-        playerLayer.position = CGPoint(x: bounds.midX, y: padBottom - footShift + vidH * 0.15)
+        // Base character height stays identical between 412×344 WebP and 640×360 MOV!
+        let refAspect: CGFloat = isVideo ? (412.0 / 344.0) : (CGFloat(pixelW) / max(1, CGFloat(pixelH)))
+        let base = baseCharacterBox(aspect: refAspect)
+        spriteBoxRect = CGRect(x: bounds.midX - base.drawW / 2, y: base.padBottom, width: base.drawW, height: base.drawH)
+
+        let hitW = base.drawW * 0.78
+        let hitH = base.drawH * 0.90
+        characterHitRect = CGRect(x: bounds.midX - hitW / 2, y: base.padBottom, width: hitW, height: hitH)
+
+        if isVideo {
+            let vidAspect = CGFloat(pixelW) / max(1, CGFloat(pixelH))
+            let vidH = base.drawH
+            let vidW = min(bounds.width, vidH * vidAspect)
+            let footShift = base.drawH * 0.084
+            spriteLayer.bounds = CGRect(origin: .zero, size: CGSize(width: vidW, height: vidH))
+            spriteLayer.position = CGPoint(x: bounds.midX, y: base.padBottom - footShift + vidH * 0.15)
+        } else {
+            spriteLayer.bounds = CGRect(origin: .zero, size: CGSize(width: base.drawW, height: base.drawH))
+            spriteLayer.position = CGPoint(x: bounds.midX, y: base.padBottom + base.drawH * 0.15)
+        }
     }
 
     private func layoutLayers() {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        layoutSpriteBox(frame: currentFrame)
+        layoutSpriteBox(pixelW: lastLayoutPixelW, pixelH: lastLayoutPixelH, isVideo: showingVideoFrame)
         let padTop = bounds.height * 0.12
         let padBottom = bounds.height * 0.04
         let maxH = bounds.height - padTop - padBottom
@@ -352,8 +361,8 @@ final class PetView: NSView {
         if shiftX != 0 { t = CATransform3DTranslate(t, shiftX, 0, 0) }
         let peekAngle: CGFloat = {
             switch peekEdge {
-            case .left:  return -0.22   // lean out rightward from left edge!
-            case .right: return 0.22    // lean out leftward from right edge!
+            case .left:  return -0.22
+            case .right: return 0.22
             case nil:    return 0
             }
         }()
@@ -364,7 +373,6 @@ final class PetView: NSView {
         let sy = squashScaleY * hoverScale
         if sx != 1 || sy != 1 { t = CATransform3DScale(t, sx, sy, 1) }
         spriteLayer.transform = t
-        playerLayer.transform = t
         CATransaction.commit()
     }
 
@@ -389,8 +397,17 @@ final class PetView: NSView {
         return .body
     }
 
+    func isScreenPointOverCharacter(_ screenPoint: CGPoint) -> Bool {
+        guard let win = window else { return false }
+        let local = CGPoint(x: screenPoint.x - win.frame.minX, y: screenPoint.y - win.frame.minY)
+        let rect = characterHitRect.isEmpty ? bounds : characterHitRect
+        return rect.contains(local)
+    }
+
     func stepEffects(dt: TimeInterval, now: TimeInterval) {
-        // Elastic Q-bounce squash-and-stretch on landing
+        pumpVideoFrame()
+
+        // Elastic Q-bounce squash-and-stretch
         let sqAge = now - squashStart
         var transformDirty = false
         if sqAge >= 0 && sqAge < 0.34 {
@@ -421,20 +438,11 @@ final class PetView: NSView {
         fxView.step(dt: dt, now: now)
     }
 
-    // MARK: - Mouse & Context Menu (Right-click, Two-Finger Tap, Control+Click — multi-monitor safe!)
-
-    func isScreenPointOverCharacter(_ screenPoint: CGPoint) -> Bool {
-        guard let win = window else { return false }
-        let local = CGPoint(x: screenPoint.x - win.frame.minX, y: screenPoint.y - win.frame.minY)
-        let rect = characterHitRect.isEmpty ? bounds : characterHitRect
-        return rect.contains(local)
-    }
+    // MARK: - Mouse & Context Menu (100% native per-pixel alpha hit-test!)
 
     private func showContextMenu(with event: NSEvent) {
         guard let menu = onContextMenu?() else { return }
         let local = convert(event.locationInWindow, from: nil)
-        isMenuOpen = true
-        defer { isMenuOpen = false }
         NSApp.activate(ignoringOtherApps: true)
         menu.popUp(positioning: nil, at: local, in: self)
     }
