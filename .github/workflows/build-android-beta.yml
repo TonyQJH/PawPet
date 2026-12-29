@@ -1,0 +1,103 @@
+name: Build Android Beta APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "GitHub Release tag to attach Android Beta APK (leave empty to skip upload)"
+        required: false
+        default: "v1.0.0"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-beta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Download 大肥鱼 183-action VP9 WebM pack (16 core + 167 dsh1-lite)
+        run: |
+          DEST="android/app/src/main/assets/pets/dsh-dafeiyu"
+          mkdir -p "$DEST/core"
+
+          echo "Downloading dsh1-lite.zip (167 VP9 transparent WebM animations)..."
+          curl -fsSL -o dsh1-lite.zip "https://github.com/shenliuyu18/dafeiyu-pet-assets/releases/download/packs-1.0.1/dsh1-lite.zip"
+          unzip -q -o dsh1-lite.zip -d "$DEST"
+          rm -f dsh1-lite.zip
+
+          echo "Downloading 16 core expressive WebM clips from PC2005-cloud/dsh-pet..."
+          CORE_NAMES=(
+            "待机呼吸休闲"
+            "工作状态-思考冒泡"
+            "写代码"
+            "工作状态-清点归档"
+            "吃Token"
+            "鲸鱼吐泡泡特效"
+            "点击回应-元气挥手"
+            "点击回应-开心跃动"
+            "工作状态-雀跃庆祝"
+            "超大伸懒腰"
+            "哈欠连天"
+            "工作状态-垂头叹气冒汗"
+            "工作状态-原地踱步张望"
+            "点击回应-傲娇生气"
+            "碰撞回应-眩晕扶额"
+            "被鼠标拖拽悬空反馈"
+          )
+          for name in "${CORE_NAMES[@]}"; do
+            enc=$(python3 -c "import urllib.parse,sys; print(urllib.parse.quote(sys.argv[1]))" "${name}.webm")
+            curl -fsSL --max-time 25 -o "$DEST/core/${name}.webm" \
+              "https://raw.githubusercontent.com/PC2005-cloud/dsh-pet/main/dsh-pet/assets/webm/${enc}" || true
+          done
+
+          COUNT=$(find "$DEST" -name "*.webm" | wc -l)
+          echo "Total bundled Android WebM animations: $COUNT"
+          if [ "$COUNT" -lt 175 ]; then echo "Too few animations: $COUNT"; exit 1; fi
+
+      - name: Generate Beta Signing Keystore
+        working-directory: android/app
+        run: |
+          keytool -genkeypair -v \
+            -keystore beta.keystore \
+            -alias pawpet \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass pawpetbeta -keypass pawpetbeta \
+            -dname "CN=PawPet Beta, OU=Community, O=PawPet, L=Shenzhen, ST=GD, C=CN"
+
+      - name: Build Signed Release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+
+      - name: Rename & verify APK
+        run: |
+          APK="android/app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK"
+          cp "$APK" "PawPet-v1.0.0-Android-Beta.apk"
+          ls -lh PawPet-v1.0.0-Android-Beta.apk
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawPet-v1.0.0-Android-Beta
+          path: PawPet-v1.0.0-Android-Beta.apk
+
+      - name: Attach Android Beta APK to GitHub Release
+        if: ${{ inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release upload "${{ inputs.release_tag }}" "PawPet-v1.0.0-Android-Beta.apk" --clobber

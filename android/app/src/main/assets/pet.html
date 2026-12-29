@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: transparent; user-select: none;
+    -webkit-user-select: none;
+    font-family: system-ui, -apple-system, "PingFang SC", sans-serif;
+  }
+  #stage { position: relative; width: 100%; height: 100%; }
+  #bubble {
+    position: absolute; top: 2px; left: 50%; transform: translateX(-50%);
+    max-width: 92%; padding: 4px 10px; border-radius: 12px;
+    background: rgba(255, 255, 255, 0.96);
+    border: 1px solid rgba(198, 206, 240, 0.95);
+    box-shadow: 0 2px 8px rgba(42, 34, 84, 0.16);
+    color: #292940; font-size: 11px; font-weight: 500; line-height: 1.3;
+    text-align: center; pointer-events: none;
+    opacity: 0; transition: opacity 0.16s ease;
+    white-space: normal; word-break: break-word; z-index: 30;
+  }
+  #bubble.show { opacity: 1; }
+  #pet-box {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    height: calc(100% - 36px);
+    display: flex; align-items: flex-end; justify-content: center;
+    transform-origin: 50% 85%; will-change: transform;
+  }
+  #shadow {
+    position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
+    width: 34%; height: 6px; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.15); pointer-events: none;
+  }
+  #cover, #video {
+    position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    height: 94%; width: auto; max-width: 100%;
+    object-fit: contain; pointer-events: none;
+  }
+  #video { opacity: 0; }
+  #fx { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bubble"></div>
+  <div id="pet-box">
+    <div id="shadow"></div>
+    <img id="cover" alt="">
+    <video id="video" muted playsinline preload="auto"></video>
+  </div>
+  <canvas id="fx"></canvas>
+</div>
+<script>
+'use strict';
+
+const bubbleEl = document.getElementById('bubble');
+const petBox = document.getElementById('pet-box');
+const shadowEl = document.getElementById('shadow');
+const coverEl = document.getElementById('cover');
+const videoEl = document.getElementById('video');
+const fxCanvas = document.getElementById('fx');
+const fxCtx = fxCanvas.getContext('2d');
+
+function resizeFX() {
+  const dpr = window.devicePixelRatio || 1;
+  fxCanvas.width = Math.round(window.innerWidth * dpr);
+  fxCanvas.height = Math.round(window.innerHeight * dpr);
+  fxCanvas.style.width = window.innerWidth + 'px';
+  fxCanvas.style.height = window.innerHeight + 'px';
+  fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resizeFX);
+resizeFX();
+
+const BIO_PERIODS = {
+  morning: { id: 'morning', clips: ['刷牙','洗脸','扎马尾','手冲咖啡','手摇磨咖啡','铺床单','压腿拉伸','被阳光晃眼','超大伸懒腰'], greeting: '早安呀！先刷牙洗脸冲杯咖啡再开工~' },
+  focusMorning: { id: 'focusMorning', clips: ['写代码','工作状态-思考冒泡','收拾书桌','换装侦探服思考','转魔方','滴眼药水','工作加班'], greeting: null },
+  lunch: { id: 'lunch', clips: ['煮泡面','冰箱翻吃的','甩拉面','包饺子','雪克杯摇奶茶','厨师抛饼','吃Token'], greeting: '干饭时间到！今天中午吃什么好呢~' },
+  afternoon: { id: 'afternoon', clips: ['切蛋糕','舔冰淇淋球','烤饼干','掰巧克力','剥橘子','举糖葫芦','雪克杯摇奶茶','手冲咖啡','沙发打瞌睡','梳理鲸鱼尾巴'], greeting: '下午茶时间~ 来点甜品或咖啡提提神！' },
+  evening: { id: 'evening', clips: ['煮泡面','包饺子','打太极拳','跳绳-减肥','中国功夫','打乒乓球','原地打羽毛球','转呼啦圈','瑜伽树式','逗猫','逗狗','钓鱼','打主机游戏'], greeting: '傍晚啦，记得吃晚饭和活动活动筋骨~' },
+  nightRelax: { id: 'nightRelax', clips: ['打主机游戏','敷面膜','换装浴袍','织毛衣','拼拼图','看恐怖片捂眼','观星指认','弹钢琴','弹尤克里里','逗猫','点许愿灯','吹泡泡'], greeting: null },
+  lateNight: { id: 'lateNight', clips: ['熬夜刷手机','沙发打瞌睡','站着晃神打瞌睡','观星指认','敷面膜','换装浴袍','敲木鱼祈福','哈欠连天'], greeting: '都这么晚啦，早点休息护肝哦…zZz' },
+};
+
+const MUSIC_CLIPS = ['蹦迪-戴墨镜','跳街舞','举荧光棒应援','弹钢琴','拉小提琴','弹尤克里里','吹长笛','唱歌-清唱','拍手鼓','摇沙锤','敲木琴','交响乐指挥','指挥合唱','踢踏舞','跳芭蕾','绸带舞'];
+const SNACKS = [
+  { id: '雪克杯摇奶茶', bubble: '投喂成功！现摇一杯大肥鱼特调奶茶~' },
+  { id: '切蛋糕', bubble: '投喂小蛋糕！甜滋滋超幸福~' },
+  { id: '舔冰淇淋球', bubble: '投喂冰淇淋！冰冰凉凉好好吃~' },
+  { id: '举糖葫芦', bubble: '投喂冰糖葫芦！酸酸甜甜的~' },
+  { id: '掰巧克力', bubble: '投喂巧克力！补充多巴胺和算力~' },
+  { id: '剥橘子', bubble: '投喂大橘子！维 C 满满~' },
+  { id: '煮泡面', bubble: '投喂热腾腾泡面！深夜最香的美食~' },
+  { id: '烤饼干', bubble: '投喂刚出炉的小饼干！咔嚓咔嚓~' },
+  { id: '手冲咖啡', bubble: '投喂手冲咖啡！瞬间清醒啦~' },
+  { id: '吃Token', bubble: '咔嚓咔嚓~ Token 真香！' },
+];
+
+function getBioPeriod() {
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes();
+  if (m >= 360 && m < 600) return BIO_PERIODS.morning;
+  if (m >= 600 && m < 690) return BIO_PERIODS.focusMorning;
+  if (m >= 690 && m < 810) return BIO_PERIODS.lunch;
+  if (m >= 810 && m < 1020) return BIO_PERIODS.afternoon;
+  if (m >= 1020 && m < 1230) return BIO_PERIODS.evening;
+  if (m >= 1230 && m < 1380) return BIO_PERIODS.nightRelax;
+  return BIO_PERIODS.lateNight;
+}
+
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+// Spin detector
+let spinSamples = [];
+function spinReset() { spinSamples = []; }
+function spinPush(x, y, t) {
+  const last = spinSamples[spinSamples.length - 1];
+  if (last) {
+    const dist = Math.hypot(x - last.x, y - last.y);
+    if (t < last.time || t - last.time > 0.45 || dist > 320) spinReset();
+    else if (dist < 4) return false;
+  }
+  spinSamples.push({ x, y, time: t });
+  while (spinSamples.length > 140 || (spinSamples.length && t - spinSamples[0].time > 3.5)) spinSamples.shift();
+  if (spinSamples.length < 12) return false;
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (const s of spinSamples) { minX = Math.min(minX, s.x); maxX = Math.max(maxX, s.x); minY = Math.min(minY, s.y); maxY = Math.max(maxY, s.y); }
+  const w = maxX - minX, h = maxY - minY, span = Math.min(w, h);
+  if (span < 38 || span < Math.max(w, h) / 3) return false;
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+  let prevA = null, net = 0, total = 0;
+  for (const s of spinSamples) {
+    const dx = s.x - cx, dy = s.y - cy;
+    if (Math.hypot(dx, dy) < span * 0.12) return false;
+    const a = Math.atan2(dy, dx);
+    if (prevA !== null) {
+      let d = a - prevA;
+      if (d > Math.PI) d -= 2 * Math.PI;
+      if (d < -Math.PI) d += 2 * Math.PI;
+      if (Math.abs(d) > Math.PI * 0.65) return false;
+      net += d; total += Math.abs(d);
+    }
+    prevA = a;
+  }
+  if (Math.abs(net) >= 3.5 * Math.PI && Math.abs(net) >= 0.8 * total) { spinReset(); return true; }
+  return false;
+}
+
+// State
+let clips = [], byID = new Map();
+let prefs = { mode: 'wander', bubblesEnabled: true, bioClockEnabled: true, chimeEnabled: true, musicReactionEnabled: true, weatherEnabled: true, weatherCity: '' };
+let activeClipID = null, vx = 0, vy = 0, facingLeft = false;
+let isDragging = false, dizzyUntil = 0, musicActive = false, teaserActive = false, edgePeek = null;
+let stateUntil = 0, manualOverrideUntil = 0, lastIdleKey = null, idleStreak = 0, recentPats = [];
+let lastPeriodID = null, lastChimeSlot = null, currentWeather = null, lastWeatherMs = 0;
+let dragSmoothVX = 0, lastHorizMove = 0, dragTilt = 0, squashStart = -10, hearts = [];
+let curURL = null, loopStart = 0, loopEnd = null, isSeeking = false, videoReady = false;
+let bubbleTimer = null;
+
+function showBubble(text, dur = 3.6) {
+  if (!prefs.bubblesEnabled || !text) return;
+  if (bubbleTimer) clearTimeout(bubbleTimer);
+  bubbleEl.textContent = text;
+  bubbleEl.classList.add('show');
+  bubbleTimer = setTimeout(() => bubbleEl.classList.remove('show'), dur * 1000);
+}
+
+function spawnHearts(count) {
+  const now = performance.now() / 1000;
+  const cx = window.innerWidth / 2, cy = window.innerHeight * 0.45;
+  for (let i = 0; i < count; i++) {
+    const sp = i - (count - 1) / 2;
+    hearts.push({ x: cx + sp * 12, y: cy, vx: sp * 12, vy: -(32 + Math.random() * 16), born: now + i * 0.06, scale: 0.9 + Math.random() * 0.25 });
+  }
+}
+
+function playVideo(url, s = 0, e = null) {
+  if (!url) return;
+  if (curURL === url && loopStart === s && loopEnd === e) {
+    if (!isSeeking && videoEl.paused) videoEl.play().catch(() => {});
+    return;
+  }
+  curURL = url; loopStart = s; loopEnd = e;
+  isSeeking = s > 0; videoReady = false;
+  videoEl.src = url;
+  videoEl.load();
+}
+
+videoEl.addEventListener('loadeddata', () => {
+  if (!curURL) return;
+  if (loopStart > 0) {
+    try { videoEl.currentTime = loopStart; }
+    catch (_) { isSeeking = false; revealVideo(); }
+  } else {
+    revealVideo();
+  }
+});
+videoEl.addEventListener('seeked', () => { if (curURL && isSeeking) { isSeeking = false; revealVideo(); } });
+videoEl.addEventListener('timeupdate', () => { if (loopEnd && !isSeeking && videoEl.currentTime >= loopEnd) videoEl.currentTime = loopStart; });
+videoEl.addEventListener('ended', () => { if (curURL) { videoEl.currentTime = loopStart; videoEl.play().catch(() => {}); } });
+
+function revealVideo() {
+  videoEl.play().then(() => {
+    videoEl.style.opacity = '1';
+    coverEl.style.opacity = '0';
+    videoReady = true;
+  }).catch(() => {});
+}
+
+function avail(ids) { return ids.map(id => byID.get(id)).filter(Boolean); }
+
+function pickMusic(now) {
+  vx = 0; vy = 0;
+  const pool = avail(MUSIC_CLIPS);
+  if (!pool.length) return;
+  const filtered = pool.filter(c => c.id !== lastIdleKey);
+  const c = pick(filtered.length ? filtered : pool);
+  lastIdleKey = c.id; activeClipID = c.id; stateUntil = now + Math.min(c.duration, 18);
+}
+
+function chooseNext(now) {
+  const period = getBioPeriod();
+  if (edgePeek) {
+    vx = 0; vy = 0;
+    activeClipID = (Math.random() < 0.38 && byID.has('害羞捂脸偷看')) ? '害羞捂脸偷看' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : null);
+    stateUntil = now + 9.5;
+    return;
+  }
+  const hasWalk = byID.has('走路');
+  const roamProb = (prefs.bioClockEnabled && period.id === 'lateNight') ? 0.26 : 0.48;
+  if (prefs.mode === 'wander' && hasWalk && (Math.random() < roamProb || idleStreak >= 2)) {
+    idleStreak = 0;
+    const r = Math.random(), dur = 3.2 + Math.random() * 3.0;
+    const diagVY = pick([-34, -18, 0, 18, 34]);
+    if (r < 0.36) { activeClipID = '走路'; facingLeft = false; vx = 58; vy = diagVY; stateUntil = now + dur; return; }
+    if (r < 0.72) { activeClipID = '走路'; facingLeft = true; vx = -58; vy = diagVY; stateUntil = now + dur; return; }
+    if (r < 0.86 && byID.has('开合跳')) { activeClipID = '开合跳'; facingLeft = Math.random() < 0.5; vx = facingLeft ? -18 : 18; vy = -54; stateUntil = now + Math.min(dur, 4.2); return; }
+    if (byID.has('滑雪')) { activeClipID = '滑雪'; facingLeft = Math.random() < 0.5; vx = facingLeft ? -26 : 26; vy = 56; stateUntil = now + Math.min(dur, 4.2); return; }
+  }
+  idleStreak++; vx = 0; vy = 0;
+  const isNight = period.id === 'nightRelax' || period.id === 'lateNight';
+  if (prefs.weatherEnabled && currentWeather && Math.random() < 0.22) {
+    const wp = avail(currentWeather.clips(isNight));
+    if (wp.length) { const c = pick(wp); lastIdleKey = c.id; activeClipID = c.id; stateUntil = now + Math.min(c.duration, 11); return; }
+  }
+  if (prefs.bioClockEnabled && Math.random() < 0.70) {
+    const pp = avail(period.clips).filter(c => c.id !== lastIdleKey);
+    if (pp.length) { const c = pick(pp); lastIdleKey = c.id; activeClipID = c.id; stateUntil = now + Math.min(c.duration, 11); return; }
+  }
+  const all = clips.filter(c => c.id !== '走路' && c.id !== lastIdleKey);
+  if (all.length) { const c = pick(all); lastIdleKey = c.id; activeClipID = c.id; stateUntil = now + Math.min(c.duration, 11); }
+}
+
+function fetchWeather(announce) {
+  if (!prefs.weatherEnabled) return;
+  lastWeatherMs = Date.now();
+  const city = (prefs.weatherCity || '').trim();
+  const url = city ? `https://wttr.in/${encodeURIComponent(city)}?format=j1` : 'https://wttr.in/?format=j1';
+  fetch(url).then(r => r.json()).then(j => {
+    const cur = j && j.current_condition && j.current_condition[0];
+    if (!cur) return;
+    const code = parseInt(cur.weatherCode, 10) || 116;
+    const temp = parseInt(cur.temp_C, 10) || 20;
+    const wind = parseInt(cur.windspeedKmph, 10) || 0;
+    let cName = city || (j.nearest_area && j.nearest_area[0] && j.nearest_area[0].areaName && j.nearest_area[0].areaName[0] && j.nearest_area[0].areaName[0].value) || '当前城市';
+    const snow = new Set([179,227,230,323,326,329,332,335,338,368,371,392,395]);
+    const rain = new Set([176,200,263,266,281,284,293,296,299,302,305,308,311,314,353,356,359,362,365,386,389]);
+    const kind = snow.has(code) ? 'snow' : rain.has(code) ? 'rain' : wind >= 28 ? 'wind' : code === 113 ? 'clear' : 'cloudy';
+    currentWeather = {
+      kind, city: cName, temp,
+      clips: (night) => kind === 'snow' ? ['堆雪人','打雪仗','滑雪'] : kind === 'rain' ? ['被雨淋'] : kind === 'wind' ? ['被风吹跑帽子'] : (night ? ['观星指认','点许愿灯'] : ['被阳光晃眼','放风筝','吹泡泡']),
+    };
+    if (announce && !isDragging && !musicActive && !teaserActive) {
+      const msg = kind === 'rain' ? `${cName} 正在下雨 (${temp}°C)，出门记得带伞呀~`
+        : kind === 'snow' ? `${cName} 下雪啦 (${temp}°C)！一起堆雪人吧~`
+        : kind === 'wind' ? `${cName} 外面风好大，帽子都要吹跑啦~`
+        : `${cName} 当前 ${temp}°C，大肥鱼陪你一起摸鱼~`;
+      showBubble(msg, 4.0);
+    }
+  }).catch(() => {});
+}
+
+function pollChime(now) {
+  if (!prefs.chimeEnabled || isDragging || now < dizzyUntil || teaserActive) return;
+  const d = new Date(), h = d.getHours(), m = d.getMinutes(), s = d.getSeconds();
+  if ((m !== 0 && m !== 30) || s > 15) return;
+  const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()} ${h}:${m}`;
+  if (key === lastChimeSlot) return;
+  lastChimeSlot = key;
+  const t = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
+  vx = 0; vy = 0;
+  const pref = m === 0 ? '摇铃铛报喜' : (h % 2 === 0 ? '摇铃铛报喜' : '敲木鱼祈福');
+  const c = byID.get(pref) || byID.get('摇铃铛报喜');
+  if (c) { activeClipID = c.id; stateUntil = now + Math.min(c.duration, 8.5); manualOverrideUntil = stateUntil; }
+  const msg = (h === 12 && m === 0) ? '🔔 12:00 整点报时，干饭时间到啦~'
+    : (h === 18 && m === 0) ? '🔔 18:00 整点啦，准备下班干饭咯~'
+    : (h >= 23 || h <= 5) ? `🔔 ${t} 啦，夜深了早点睡觉护肝哦…`
+    : (m === 0 ? `🔔 叮当！现在是 ${t} 整点报时~` : `🔔 叮当！现在是 ${t} 半点报时~`);
+  showBubble(msg, 5.2);
+}
+
+// Kotlin -> JS Bridge Hooks
+window.petInit = (clipList, coverUrl, prefObj) => {
+  clips = clipList || [];
+  byID = new Map(clips.map(c => [c.id, c]));
+  coverEl.src = coverUrl || '';
+  prefs = Object.assign(prefs, prefObj || {});
+  const now = performance.now() / 1000;
+  const d = new Date();
+  if (d.getMinutes() === 0 || d.getMinutes() === 30) lastChimeSlot = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()} ${d.getHours()}:${d.getMinutes()}`;
+  lastPeriodID = getBioPeriod().id;
+  activeClipID = byID.has('点击回应-元气挥手') ? '点击回应-元气挥手' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : (clips[0] && clips[0].id));
+  stateUntil = now + 4.5;
+  showBubble(`大肥鱼手机版报到！${clips.length} 个动作全就位啦~`, 4.0);
+  setTimeout(() => fetchWeather(false), 2500);
+};
+
+window.petUpdatePrefs = (prefObj) => {
+  const prevCity = prefs.weatherCity;
+  prefs = Object.assign(prefs, prefObj || {});
+  if (prefs.mode === 'stay') { vx = 0; vy = 0; }
+  if (prefs.weatherEnabled && prefs.weatherCity !== prevCity) fetchWeather(true);
+};
+
+window.petPat = (zone, isDouble) => {
+  const now = performance.now() / 1000;
+  vx = 0; vy = 0; dizzyUntil = 0;
+  if (window.AndroidPet) window.AndroidPet.onStatUpdate(!!isDouble);
+  if (isDouble) {
+    recentPats = [];
+    const pool = SNACKS.filter(s => byID.has(s.id));
+    if (pool.length) {
+      const ch = pick(pool.filter(s => s.id !== activeClipID).length ? pool.filter(s => s.id !== activeClipID) : pool);
+      activeClipID = ch.id; stateUntil = now + 10; manualOverrideUntil = stateUntil;
+      showBubble(ch.bubble);
+    }
+    spawnHearts(4); squashStart = now; return;
+  }
+  recentPats = recentPats.filter(t => now - t < 2.4); recentPats.push(now);
+  if (recentPats.length >= 3) {
+    recentPats = [];
+    const pool = avail(['狂喜原地跳','得意炫耀转圈','放礼花筒']);
+    if (pool.length) { const c = pick(pool); activeClipID = c.id; stateUntil = now + 7; manualOverrideUntil = stateUntil; }
+    showBubble('连摸这么多下，开心到起飞啦！！'); spawnHearts(5); return;
+  }
+  const map = {
+    head: { ids: ['点击回应-元气挥手','待机呼吸休闲'], lines: ['嘿嘿，摸摸头最舒服啦~','再摸呆毛要翘起来啦！'], h: 3 },
+    face: { ids: ['害羞捂脸偷看','生气鼓腮跺脚','尴尬抠手指'], lines: ['呜哇不许捏脸！才没有肉嘟嘟！','戳、戳脸干嘛呀（害羞捂脸）'], h: 2 },
+    tail: { ids: ['梳理鲸鱼尾巴','鲸鱼吐泡泡特效','得意炫耀转圈'], lines: ['呀！鲸鱼尾巴很敏感的啦~','再挠尾巴要甩你一脸泡泡哦！'], h: 2 },
+    body: { ids: ['吹泡泡','衣服标签刺痒','惊讶下巴掉'], lines: ['戳我干嘛呀？双击可以投喂哦~','围裙上的小鲸鱼可爱吧~'], h: 2 },
+  };
+  const cfg = map[zone] || map.head;
+  const pool = avail(cfg.ids);
+  if (pool.length) { const c = pick(pool); activeClipID = c.id; stateUntil = now + 8; manualOverrideUntil = stateUntil; }
+  showBubble(pick(cfg.lines)); spawnHearts(cfg.h);
+};
+
+window.petTriggerClip = (id) => {
+  const c = byID.get(id); if (!c) return;
+  const now = performance.now() / 1000;
+  vx = 0; vy = 0; dizzyUntil = 0; activeClipID = c.id; stateUntil = now + c.duration; manualOverrideUntil = stateUntil;
+  showBubble(`正在「${c.id}」~`);
+};
+
+window.petRandomClip = () => {
+  const all = clips.filter(c => c.id !== '走路'); if (!all.length) return;
+  window.petTriggerClip(pick(all).id);
+};
+
+window.petDizzy = () => {
+  const now = performance.now() / 1000;
+  vx = 0; vy = 0; dizzyUntil = now + 3.4; stateUntil = dizzyUntil;
+  activeClipID = byID.has('碰撞回应-眩晕扶额') ? '碰撞回应-眩晕扶额' : (byID.has('无语扶额') ? '无语扶额' : activeClipID);
+  showBubble(pick(['转晕啦…全是小星星…','呜哇别摇大肥鱼了！']));
+};
+
+window.petMusicChanged = (playing) => {
+  const now = performance.now() / 1000;
+  const next = !!(playing && prefs.musicReactionEnabled);
+  if (next === musicActive) return;
+  musicActive = next;
+  if (next) {
+    if (!isDragging && now >= dizzyUntil && !teaserActive) { pickMusic(now); showBubble('♪ 听到音乐啦！开启蹦迪演奏模式~'); }
+  } else if (now >= manualOverrideUntil) {
+    activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID; stateUntil = now + 4.5;
+    showBubble('音乐停啦，歇口气~');
+  }
+};
+
+window.petSystemEvent = (type, pct) => {
+  const now = performance.now() / 1000;
+  if (!prefs.bioClockEnabled || isDragging || now < dizzyUntil) return;
+  vx = 0; vy = 0;
+  if (type === 'pluggedIn') {
+    const c = byID.get('放礼花筒') || byID.get('吃Token');
+    if (c) { activeClipID = c.id; stateUntil = now + 8; manualOverrideUntil = stateUntil; }
+    showBubble(`插上充电器啦 (${pct}%)！能量满格复活~`);
+  } else if (type === 'lowBattery') {
+    const c = byID.get('冰箱翻吃的');
+    if (c) { activeClipID = c.id; stateUntil = now + 9; manualOverrideUntil = stateUntil; }
+    showBubble(`电量只剩 ${pct}% 啦，本鱼也快饿扁了…`);
+  }
+};
+
+window.petDragStart = () => {
+  isDragging = true; edgePeek = null; vx = 0; vy = 0; dragSmoothVX = 0; spinReset();
+  bubbleEl.classList.remove('show');
+};
+window.petDragMove = (relX, relY, stepX) => {
+  const now = performance.now() / 1000;
+  dragSmoothVX = dragSmoothVX * 0.45 + stepX * 0.55;
+  dragTilt = dragTilt * 0.65 + Math.max(-0.14, Math.min(0.14, stepX * 0.012)) * 0.35;
+  if (Math.abs(dragSmoothVX) > 1.2 && byID.has('走路')) {
+    facingLeft = dragSmoothVX < 0; activeClipID = '走路'; lastHorizMove = now;
+  } else if (now - lastHorizMove > 0.22) {
+    activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID;
+  }
+  if (spinPush(relX, relY, now)) window.petDizzy();
+};
+window.petDragEnd = () => {
+  const now = performance.now() / 1000;
+  isDragging = false; vx = 0; vy = 0; spinReset();
+  if (now >= dizzyUntil) {
+    if (musicActive) pickMusic(now);
+    else { activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID; stateUntil = now + 4.5; }
+  }
+};
+
+window.petEdgePeek = (edge) => {
+  const now = performance.now() / 1000;
+  edgePeek = edge; vx = 0; vy = 0;
+  activeClipID = byID.has('害羞捂脸偷看') ? '害羞捂脸偷看' : activeClipID;
+  stateUntil = now + 10; manualOverrideUntil = stateUntil;
+  showBubble('我躲在屏幕边边偷看你玩手机哦~');
+};
+window.petEdgePopOut = () => {
+  const now = performance.now() / 1000;
+  edgePeek = null; vx = 0; vy = 0;
+  activeClipID = byID.has('得意炫耀转圈') ? '得意炫耀转圈' : activeClipID;
+  stateUntil = now + 5; manualOverrideUntil = stateUntil;
+  spawnHearts(4); squashStart = now; showBubble('被你发现啦！出来陪你玩~');
+};
+window.petSetTeaser = (active) => {
+  const now = performance.now() / 1000;
+  teaserActive = !!active; vx = 0; vy = 0;
+  showBubble(active ? '🐟 拖动小鱼干，本大肥鱼来抓啦~' : '玩累啦，休息一下~');
+};
+window.petHitWall = (left) => { if (left && vx < 0) { vx = Math.abs(vx); facingLeft = false; } else if (!left && vx > 0) { vx = -Math.abs(vx); facingLeft = true; } };
+window.petHitVerticalWall = (top) => {
+  if (top && vy < 0) { vy = Math.abs(vy); if (activeClipID === '开合跳' && byID.has('滑雪')) activeClipID = '滑雪'; }
+  else if (!top && vy > 0) { vy = -Math.abs(vy); if (activeClipID === '滑雪' && byID.has('开合跳')) activeClipID = '开合跳'; }
+};
+
+// Main 60Hz loop
+let lastT = performance.now() / 1000, lastSlow = 0;
+function drawStar(cx, cy, r, spin) {
+  fxCtx.save(); fxCtx.translate(cx, cy); fxCtx.rotate(spin); fxCtx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5 - Math.PI / 2, rad = i % 2 === 0 ? r : r * 0.48;
+    if (i === 0) fxCtx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad); else fxCtx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  fxCtx.closePath(); fxCtx.fillStyle = '#ffd142'; fxCtx.strokeStyle = 'rgba(118,69,36,0.9)'; fxCtx.lineWidth = 1.2; fxCtx.fill(); fxCtx.stroke(); fxCtx.restore();
+}
+
+function tick() {
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.05, Math.max(0.001, now - lastT));
+  lastT = now;
+
+  if (now - lastSlow >= 2.0) {
+    lastSlow = now;
+    pollChime(now);
+    if (prefs.weatherEnabled && Date.now() - lastWeatherMs >= 1800000) fetchWeather(false);
+    const p = getBioPeriod();
+    if (prefs.bioClockEnabled && lastPeriodID && lastPeriodID !== p.id && !musicActive && p.greeting) showBubble(p.greeting);
+    lastPeriodID = p.id;
+  }
+
+  const dizzy = now < dizzyUntil;
+  const grooving = musicActive && prefs.musicReactionEnabled && now >= manualOverrideUntil && !teaserActive && !isDragging && !dizzy;
+
+  if (teaserActive && !isDragging && !dizzy && window.AndroidPet) {
+    const parts = String(window.AndroidPet.getTeaserDeltaDp() || '0,0').split(',');
+    const dx = parseFloat(parts[0]) || 0, dy = parseFloat(parts[1]) || 0;
+    const dist = Math.hypot(dx, dy);
+    if (dist <= 46) {
+      teaserActive = false; vx = 0; vy = 0;
+      const win = avail(['狂喜原地跳','得意炫耀转圈','吃Token']);
+      if (win.length) { activeClipID = pick(win).id; stateUntil = now + 5.5; manualOverrideUntil = stateUntil; }
+      spawnHearts(5); squashStart = now;
+      showBubble('抓到小鱼干啦！咔嚓咔嚓真香~');
+      window.AndroidPet.onTeaserCaught();
+    } else if (dist > 26) {
+      const sp = 115; vx = (dx / dist) * sp; vy = (dy / dist) * sp;
+      if (Math.abs(dx) > 10) facingLeft = dx < 0;
+      if (-dy > 26 && Math.abs(dx) < (-dy) * 0.6 && byID.has('开合跳')) activeClipID = '开合跳';
+      else if (dy > 26 && Math.abs(dx) < dy * 0.65 && byID.has('滑雪')) activeClipID = '滑雪';
+      else if (byID.has('走路')) activeClipID = '走路';
+    } else { vx = 0; vy = 0; }
+  } else if (!isDragging && !dizzy) {
+    if (grooving) {
+      vx = 0; vy = 0;
+      if (now >= stateUntil) pickMusic(now);
+    } else if (now >= stateUntil) {
+      chooseNext(now);
+    }
+  }
+
+  const clip = activeClipID ? byID.get(activeClipID) : null;
+  const moving = (vx !== 0 || vy !== 0) && !isDragging && !dizzy && !edgePeek;
+  let ls = 0, le = null, flip = false;
+  if (clip) {
+    if (clip.id === '走路') { ls = 2.6; le = 7.6; flip = !facingLeft; }
+    else if (clip.id === '开合跳' && moving) { ls = 1.4; le = 12.2; }
+    else if (clip.id === '滑雪') { if (moving) { ls = 2.5; le = 12.2; } flip = !facingLeft; }
+    playVideo(clip.url, ls, le);
+  }
+
+  if (moving && videoReady && window.AndroidPet) {
+    window.AndroidPet.moveBy(vx * dt, vy * dt);
+  }
+
+  // Transforms
+  const sqAge = now - squashStart;
+  let sx = 1, sy = 1;
+  if (sqAge >= 0 && sqAge < 0.34) {
+    const p = sqAge / 0.34, env = Math.exp(-p * 5.2) * Math.sin(p * Math.PI * 2.5);
+    sx = 1 + env * 0.22; sy = 1 - env * 0.20;
+  }
+  if (!isDragging && Math.abs(dragTilt) > 0.003) dragTilt *= 0.80; else if (!isDragging) dragTilt = 0;
+  const peekA = edgePeek === 'left' ? 0.22 : (edgePeek === 'right' ? -0.22 : 0);
+  const dizA = dizzy ? Math.sin(now * 8.5) * 0.12 : 0;
+  const shX = dizzy ? Math.sin(now * 8.5) * 2.2 : 0;
+  shadowEl.style.opacity = (isDragging || edgePeek || Math.abs(vy) > 20) ? '0' : '1';
+  petBox.style.transform = `translateX(${shX.toFixed(1)}px) rotate(${(dragTilt + peekA + dizA).toFixed(4)}rad) scale(${((flip ? -1 : 1) * sx).toFixed(3)}, ${sy.toFixed(3)})`;
+
+  // FX Canvas
+  fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  const bodyH = window.innerHeight - 36;
+  if (dizzy) {
+    const cx = window.innerWidth / 2, topY = 40 + bodyH * 0.08, rx = bodyH * 0.24, ry = Math.max(5, bodyH * 0.05);
+    fxCtx.save(); fxCtx.translate(cx, topY); fxCtx.strokeStyle = 'rgba(255,240,173,0.85)'; fxCtx.lineWidth = 1.4;
+    fxCtx.beginPath(); fxCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); fxCtx.stroke();
+    for (let i = 0; i < 3; i++) { const th = now * 4.2 + i * 2.094; drawStar(rx * Math.cos(th), ry * Math.sin(th), Math.max(5, bodyH * 0.06), th * 1.4); }
+    fxCtx.restore();
+  }
+  if (grooving) {
+    const notes = ['♪','♫','♬'], cols = ['87,163,252','245,112,173','143,117,250'];
+    const cyc = (now % 2.4) / 2.4;
+    for (let i = 0; i < 3; i++) {
+      const p = (cyc + i * 0.333) % 1, a = Math.sin(p * Math.PI) * 0.92;
+      const x = window.innerWidth / 2 + (i % 2 === 0 ? 1 : -1) * (bodyH * 0.28) + Math.sin(p * 7.5 + i) * 5;
+      const y = 36 + bodyH * 0.42 - p * (bodyH * 0.32);
+      const sz = Math.max(11, bodyH * 0.10);
+      fxCtx.font = `bold ${sz.toFixed(0)}px sans-serif`; fxCtx.lineWidth = 2.5;
+      fxCtx.strokeStyle = `rgba(255,255,255,${a.toFixed(2)})`; fxCtx.fillStyle = `rgba(${cols[i]},${a.toFixed(2)})`;
+      fxCtx.strokeText(notes[i], x - sz / 2, y); fxCtx.fillText(notes[i], x - sz / 2, y);
+    }
+  }
+  if (hearts.length) {
+    hearts = hearts.filter(h => {
+      const age = now - h.born; if (age > 1.15) return false;
+      if (age >= 0) {
+        h.x += h.vx * dt; h.y += h.vy * dt; h.vx *= 0.96;
+        const t = Math.min(1, age / 1.15), a = t < 0.2 ? t / 0.2 : Math.max(0, 1 - (t - 0.2) / 0.8);
+        const sz = Math.max(12, bodyH * 0.115) * h.scale;
+        fxCtx.font = `bold ${sz.toFixed(0)}px sans-serif`; fxCtx.lineWidth = 2;
+        fxCtx.strokeStyle = `rgba(255,255,255,${a.toFixed(2)})`; fxCtx.fillStyle = `rgba(252,102,138,${a.toFixed(2)})`;
+        fxCtx.strokeText('♥', h.x - sz / 2, h.y); fxCtx.fillText('♥', h.x - sz / 2, h.y);
+      }
+      return true;
+    });
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

@@ -5,3 +5,7 @@ dist/
 windows/node_modules/
 windows/dist-win/
 windows/assets/pets/
+android/.gradle/
+android/app/build/
+android/app/beta.keystore
+android/app/src/main/assets/pets/
