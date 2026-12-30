@@ -34,12 +34,12 @@
     width: 34%; height: 6px; border-radius: 50%;
     background: rgba(0, 0, 0, 0.15); pointer-events: none;
   }
-  #cover, .vid, #sprite {
+  #cover, .vid {
     position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
     height: 94%; width: auto; max-width: 100%;
     object-fit: contain; pointer-events: none;
   }
-  .vid, #sprite { opacity: 0; z-index: 1; }
+  .vid { opacity: 0; z-index: 1; }
   #fx { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
 </style>
 </head>
@@ -49,7 +49,6 @@
   <div id="pet-box">
     <div id="shadow"></div>
     <img id="cover" alt="">
-    <canvas id="sprite"></canvas>
     <!-- Double-buffered dual <video> eliminates ALL blank/vanish flashes on tap, feed, drag & clip switch! -->
     <video id="videoA" class="vid" muted playsinline preload="auto"></video>
     <video id="videoB" class="vid" muted playsinline preload="auto"></video>
@@ -63,28 +62,10 @@ const bubbleEl = document.getElementById('bubble');
 const petBox = document.getElementById('pet-box');
 const shadowEl = document.getElementById('shadow');
 const coverEl = document.getElementById('cover');
-const spriteCanvas = document.getElementById('sprite');
-const spriteCtx = spriteCanvas.getContext('2d');
 const videoA = document.getElementById('videoA');
 const videoB = document.getElementById('videoB');
 const fxCanvas = document.getElementById('fx');
 const fxCtx = fxCanvas.getContext('2d');
-
-const CODEX_ROWS = {
-  idle: { row: 0, frames: 6, fps: 6.0 },
-  walkRight: { row: 1, frames: 8, fps: 9.0 },
-  walkLeft: { row: 2, frames: 8, fps: 9.0 },
-  wave: { row: 3, frames: 4, fps: 7.5 },
-  jump: { row: 4, frames: 5, fps: 9.0 },
-  fail: { row: 5, frames: 8, fps: 6.5 },
-  wait: { row: 6, frames: 6, fps: 4.5 },
-  work: { row: 7, frames: 6, fps: 6.0 },
-  review: { row: 8, frames: 6, fps: 6.0 },
-};
-let petKind = 'webmPack';
-let petId = 'dsh-dafeiyu';
-let petName = '大肥鱼';
-let spriteImg = null, spriteAction = 'idle', spriteFrame = 0, spriteElapsed = 0;
 
 function resizeFX() {
   const dpr = window.devicePixelRatio || 1;
@@ -304,33 +285,22 @@ function chooseNext(now) {
   const period = getBioPeriod();
   if (edgePeek) {
     vx = 0; vy = 0;
-    if (petKind === 'spritesheet') { spriteAction = 'idle'; }
-    else { activeClipID = (Math.random() < 0.38 && byID.has('害羞捂脸偷看')) ? '害羞捂脸偷看' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : null); }
+    activeClipID = (Math.random() < 0.38 && byID.has('害羞捂脸偷看')) ? '害羞捂脸偷看' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : null);
     stateUntil = now + 9.5;
     return;
   }
-  const hasWalk = petKind === 'spritesheet' || byID.has('走路');
+  const hasWalk = byID.has('走路');
   const roamProb = (prefs.bioClockEnabled && period.id === 'lateNight') ? 0.26 : 0.48;
   if (prefs.mode === 'wander' && hasWalk && (Math.random() < roamProb || idleStreak >= 2)) {
     idleStreak = 0;
     const r = Math.random(), dur = 3.2 + Math.random() * 3.0;
     const diagVY = pick([-34, -18, 0, 18, 34]);
-    if (petKind === 'spritesheet') {
-      const goRight = r < 0.5;
-      spriteAction = goRight ? 'walkRight' : 'walkLeft';
-      facingLeft = !goRight; vx = goRight ? 62 : -62; vy = diagVY; stateUntil = now + dur; return;
-    }
     if (r < 0.36) { activeClipID = '走路'; facingLeft = false; vx = 58; vy = diagVY; stateUntil = now + dur; return; }
     if (r < 0.72) { activeClipID = '走路'; facingLeft = true; vx = -58; vy = diagVY; stateUntil = now + dur; return; }
     if (r < 0.86 && byID.has('开合跳')) { activeClipID = '开合跳'; facingLeft = Math.random() < 0.5; vx = facingLeft ? -18 : 18; vy = -54; stateUntil = now + Math.min(dur, 4.2); return; }
     if (byID.has('滑雪')) { activeClipID = '滑雪'; facingLeft = Math.random() < 0.5; vx = facingLeft ? -26 : 26; vy = 56; stateUntil = now + Math.min(dur, 4.2); return; }
   }
   idleStreak++; vx = 0; vy = 0;
-  if (petKind === 'spritesheet') {
-    spriteAction = pick(['idle','wave','jump','work','review','wait']);
-    stateUntil = now + 7.5;
-    return;
-  }
   const isNight = period.id === 'nightRelax' || period.id === 'lateNight';
   if (prefs.weatherEnabled && currentWeather && Math.random() < 0.22) {
     const wp = avail(currentWeather.clips(isNight));
@@ -392,72 +362,20 @@ function pollChime(now) {
   showBubble(msg, 5.2);
 }
 
-function helloLine() {
-  if (petId === 'jiyi') return '哇…哇啊！（吉伊来手机上陪你啦~）';
-  if (petId === 'hachiware') return '竟然是小八来陪你吗？！太好了呢！';
-  if (petId === 'usagi') return '呀哈！！乌拉！！（乌萨奇闪亮登场！）';
-  if (petId === 'momonga') return '快夸我可爱！莫莫咖来啦~';
-  if (petId === 'kurimanju') return '哈——（吨吨吨）栗馒头前辈来陪你了~';
-  if (petKind === 'spritesheet') return `${petName}报到！今天也要一起加油哦~`;
-  return `大肥鱼报到！${clips.length} 个动作全就位啦~`;
-}
-
-function patLine(zone) {
-  if (petId === 'jiyi') return pick(['哇啊…摸摸小圆耳好开心！', '呜呜，谢谢摸摸~', '嘿嘿（吉伊脸红红）']);
-  if (petId === 'hachiware') return pick(['好耶！被摸头了好开心呢！', '耳朵痒痒的哈哈~']);
-  if (petId === 'usagi') return pick(['呀哈！！', '乌拉！（蹦蹦跳跳）', '普鲁鲁鲁——']);
-  if (petId === 'momonga') return pick(['快再多夸夸我可爱！', '哼哼，算你识货！']);
-  if (petKind === 'spritesheet') return pick(['嘿嘿，好舒服~', '贴贴！被摸头超开心~']);
-  return null;
-}
-
 // Kotlin -> JS Bridge Hooks
-window.petInit = (clipList, coverUrl, prefObj, meta) => {
+window.petInit = (clipList, coverUrl, prefObj) => {
   clips = clipList || [];
   byID = new Map(clips.map(c => [c.id, c]));
-  petKind = (meta && meta.kind) || 'webmPack';
-  petId = (meta && meta.id) || 'dsh-dafeiyu';
-  petName = (meta && meta.displayName) || '大肥鱼';
   coverEl.src = coverUrl || '';
   prefs = Object.assign(prefs, prefObj || {});
   const now = performance.now() / 1000;
-  vx = 0; vy = 0; activeFlipX = false;
   const d = new Date();
   if (d.getMinutes() === 0 || d.getMinutes() === 30) lastChimeSlot = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()} ${d.getHours()}:${d.getMinutes()}`;
   lastPeriodID = getBioPeriod().id;
-
-  if (petKind === 'spritesheet') {
-    videoA.pause(); videoB.pause();
-    videoA.style.opacity = '0'; videoB.style.opacity = '0';
-    coverEl.style.opacity = '0';
-    spriteCanvas.style.opacity = '1';
-    spriteCanvas.style.zIndex = '3';
-    spriteAction = 'wave'; spriteFrame = 0; spriteElapsed = 0;
-    const img = new Image();
-    img.onload = () => {
-      spriteImg = img;
-      const cw = Math.floor(img.width / 8);
-      const ch = Math.floor((208 * cw) / 192);
-      spriteCanvas.width = cw; spriteCanvas.height = ch;
-    };
-    img.src = meta.sheetUrl || '';
-  } else {
-    spriteImg = null;
-    spriteCanvas.style.opacity = '0';
-    coverEl.style.opacity = '1';
-    requestedURL = null;
-    activeClipID = byID.has('点击回应-元气挥手') ? '点击回应-元气挥手' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : (clips[0] && clips[0].id));
-  }
+  activeClipID = byID.has('点击回应-元气挥手') ? '点击回应-元气挥手' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : (clips[0] && clips[0].id));
   stateUntil = now + 4.5;
-  showBubble(helloLine(), 4.0);
+  showBubble(`大肥鱼报到！${clips.length} 个动作全就位啦~`, 4.0);
   setTimeout(() => fetchWeather(false), 2500);
-};
-
-window.petTriggerSprite = (act) => {
-  const now = performance.now() / 1000;
-  vx = 0; vy = 0; dizzyUntil = 0;
-  spriteAction = act || 'wave'; spriteFrame = 0; spriteElapsed = 0;
-  stateUntil = now + 7.5; manualOverrideUntil = stateUntil;
 };
 
 window.petUpdatePrefs = (prefObj) => {
@@ -471,12 +389,6 @@ window.petPat = (zone, isDouble) => {
   const now = performance.now() / 1000;
   vx = 0; vy = 0; dizzyUntil = 0;
   if (window.AndroidPet) window.AndroidPet.onStatUpdate(!!isDouble);
-  if (petKind === 'spritesheet') {
-    spriteAction = isDouble ? 'jump' : (zone === 'face' ? 'fail' : 'wave');
-    spriteFrame = 0; stateUntil = now + 5.0; manualOverrideUntil = stateUntil;
-    showBubble(isDouble ? `${petName}炫掉小零食啦！好香~` : patLine(zone));
-    spawnHearts(isDouble ? 4 : 3); squashStart = now; return;
-  }
   if (isDouble) {
     recentPats = [];
     const pool = SNACKS.filter(s => byID.has(s.id));
@@ -525,9 +437,8 @@ window.petRandomClip = () => {
 window.petDizzy = () => {
   const now = performance.now() / 1000;
   vx = 0; vy = 0; dizzyUntil = now + 3.4; stateUntil = dizzyUntil;
-  if (petKind === 'spritesheet') spriteAction = 'fail';
-  else activeClipID = byID.has('碰撞回应-眩晕扶额') ? '碰撞回应-眩晕扶额' : (byID.has('无语扶额') ? '无语扶额' : activeClipID);
-  showBubble(petId === 'jiyi' ? '呜哇哇转晕啦…全是小星星…' : pick(['转晕啦…全是小星星…','呜哇别摇啦！']));
+  activeClipID = byID.has('碰撞回应-眩晕扶额') ? '碰撞回应-眩晕扶额' : (byID.has('无语扶额') ? '无语扶额' : activeClipID);
+  showBubble(pick(['转晕啦…全是小星星…','呜哇别摇大肥鱼了！']));
 };
 
 window.petMusicChanged = (playing) => {
@@ -600,10 +511,7 @@ window.petSetTeaser = (active) => {
   teaserActive = !!active; vx = 0; vy = 0;
   showBubble(active ? '🐟 拖动小鱼干，本大肥鱼来抓啦~' : '玩累啦，休息一下~');
 };
-window.petHitWall = (left) => {
-  if (left && vx < 0) { vx = Math.abs(vx); facingLeft = false; if (petKind === 'spritesheet') spriteAction = 'walkRight'; }
-  else if (!left && vx > 0) { vx = -Math.abs(vx); facingLeft = true; if (petKind === 'spritesheet') spriteAction = 'walkLeft'; }
-};
+window.petHitWall = (left) => { if (left && vx < 0) { vx = Math.abs(vx); facingLeft = false; } else if (!left && vx > 0) { vx = -Math.abs(vx); facingLeft = true; } };
 window.petHitVerticalWall = (top) => {
   if (top && vy < 0) { vy = Math.abs(vy); if (activeClipID === '开合跳' && byID.has('滑雪')) activeClipID = '滑雪'; }
   else if (!top && vy > 0) { vy = -Math.abs(vy); if (activeClipID === '滑雪' && byID.has('开合跳')) activeClipID = '开合跳'; }
@@ -650,48 +558,31 @@ function tick() {
     } else if (dist > 26) {
       const sp = 115; vx = (dx / dist) * sp; vy = (dy / dist) * sp;
       if (Math.abs(dx) > 10) facingLeft = dx < 0;
-      if (petKind === 'spritesheet') { spriteAction = facingLeft ? 'walkLeft' : 'walkRight'; }
-      else if (-dy > 26 && Math.abs(dx) < (-dy) * 0.6 && byID.has('开合跳')) activeClipID = '开合跳';
+      if (-dy > 26 && Math.abs(dx) < (-dy) * 0.6 && byID.has('开合跳')) activeClipID = '开合跳';
       else if (dy > 26 && Math.abs(dx) < dy * 0.65 && byID.has('滑雪')) activeClipID = '滑雪';
       else if (byID.has('走路')) activeClipID = '走路';
     } else { vx = 0; vy = 0; }
   } else if (!isDragging && !dizzy) {
     if (grooving) {
       vx = 0; vy = 0;
-      if (petKind === 'spritesheet') { spriteAction = (Math.floor(now / 2.5) % 2 === 0) ? 'jump' : 'wave'; }
-      else if (now >= stateUntil) pickMusic(now);
+      if (now >= stateUntil) pickMusic(now);
     } else if (now >= stateUntil) {
       chooseNext(now);
     }
   }
 
+  const clip = activeClipID ? byID.get(activeClipID) : null;
   const moving = (vx !== 0 || vy !== 0) && !isDragging && !dizzy && !edgePeek;
-  if (petKind === 'spritesheet') {
-    activeFlipX = false;
-    if (spriteImg) {
-      const meta = CODEX_ROWS[spriteAction] || CODEX_ROWS.idle;
-      spriteElapsed += dt;
-      const delay = 1 / meta.fps;
-      if (spriteElapsed >= delay) { spriteElapsed %= delay; spriteFrame = (spriteFrame + 1) % meta.frames; }
-      const cw = spriteCanvas.width, ch = spriteCanvas.height;
-      const maxRows = Math.max(1, Math.floor(spriteImg.height / ch));
-      const row = Math.min(meta.row, maxRows - 1);
-      spriteCtx.clearRect(0, 0, cw, ch);
-      spriteCtx.drawImage(spriteImg, spriteFrame * cw, row * ch, cw, ch, 0, 0, cw, ch);
-    }
-    if (moving && spriteImg && window.AndroidPet) window.AndroidPet.moveBy(vx * dt, vy * dt);
-  } else {
-    const clip = activeClipID ? byID.get(activeClipID) : null;
-    let ls = 0, le = null, flip = false;
-    if (clip) {
-      if (clip.id === '走路') { ls = 2.6; le = 7.6; flip = !facingLeft; }
-      else if (clip.id === '开合跳' && moving) { ls = 1.4; le = 12.2; }
-      else if (clip.id === '滑雪') { if (moving) { ls = 2.5; le = 12.2; } flip = !facingLeft; }
-      playVideo(clip.url, ls, le, flip);
-    }
-    if (moving && videoReady && window.AndroidPet) {
-      window.AndroidPet.moveBy(vx * dt, vy * dt);
-    }
+  let ls = 0, le = null, flip = false;
+  if (clip) {
+    if (clip.id === '走路') { ls = 2.6; le = 7.6; flip = !facingLeft; }
+    else if (clip.id === '开合跳' && moving) { ls = 1.4; le = 12.2; }
+    else if (clip.id === '滑雪') { if (moving) { ls = 2.5; le = 12.2; } flip = !facingLeft; }
+    playVideo(clip.url, ls, le, flip);
+  }
+
+  if (moving && videoReady && window.AndroidPet) {
+    window.AndroidPet.moveBy(vx * dt, vy * dt);
   }
 
   const sqAge = now - squashStart;

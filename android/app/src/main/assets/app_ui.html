@@ -190,28 +190,6 @@
   .toy-name { font-size: 13px; font-weight: 700; color: #283155; }
   .toy-hint { font-size: 10.5px; color: var(--sub); margin-top: 2px; }
 
-  /* Horizontal Character Switcher Carousel */
-  .pet-strip {
-    display: flex; gap: 9px; overflow-x: auto; padding: 2px 2px 6px;
-  }
-  .pet-strip::-webkit-scrollbar { display: none; }
-  .pet-card {
-    flex: 0 0 84px; border-radius: 16px; padding: 8px 6px 7px; text-align: center;
-    background: #F6F9FF; border: 2px solid #E3EBFF; cursor: pointer;
-    transition: transform 0.12s;
-  }
-  .pet-card:active { transform: scale(0.95); }
-  .pet-card.active {
-    background: linear-gradient(160deg, #EAF2FF, #FFF0F8);
-    border-color: #FF6EA8;
-    box-shadow: 0 5px 14px rgba(255, 110, 168, 0.24);
-  }
-  .pet-card img {
-    width: 56px; height: 56px; object-fit: contain; display: block; margin: 0 auto 5px;
-  }
-  .pet-card-name { font-size: 11.5px; font-weight: 800; color: #283155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pet-card-grp { font-size: 9.5px; color: var(--sub); margin-top: 1px; }
-
   /* Segmented pills */
   .pill-row { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
   .pill {
@@ -355,16 +333,7 @@
       <div class="stat-pill"><div class="stat-num violet" id="stFeeds">0</div><div class="stat-lbl">投喂零食 🧋</div></div>
     </div>
 
-    <button class="cta-btn" id="ctaBtn" onclick="toggleService()">✨ 召唤萌宠到桌面 ✨</button>
-  </div>
-
-  <!-- Character Switcher (大肥鱼 + 吉伊卡哇全员 9 只!) -->
-  <div class="card">
-    <div class="card-hd">
-      <div class="card-title">🎀 切换萌宠伙伴</div>
-      <div class="card-sub" id="petCountLbl">大肥鱼 + 吉伊卡哇全员</div>
-    </div>
-    <div class="pet-strip" id="petStrip"></div>
+    <button class="cta-btn" id="ctaBtn" onclick="toggleService()">✨ 召唤大肥鱼到桌面 ✨</button>
   </div>
 
   <!-- RPG Quest Permissions -->
@@ -475,7 +444,7 @@
     <div class="card-hd" style="margin-bottom:6px;"><div class="card-title">💌 关于 PawPet &amp; 致谢原作者</div></div>
     <div class="nc-box">⚠️ 严禁任何形式商业化 · 本项目及内嵌角色立绘、动画素材遵循 CC BY-NC-SA 4.0 协议，仅供个人免费使用与学习交流！</div>
     <div>🧪 当前为 Android Beta 测试版（不保障所有机型完美运行，欢迎 GitHub Issues 反馈）。</div>
-    <div style="margin-top:4px;">🙏 衷心感谢原作者：<b>lokicorvus/crosspet</b>、<b>PC2005-cloud/dsh-pet</b>、<b>QCYTSN/dsh-dafeiyu</b>、<b>hunmer/aboutme-pets</b>、<b>shenliuyu18/dafeiyu-pet-assets</b>、<b>Lelecolele/pet_chiikawa</b>（吉伊卡哇原著版权归 <b>Nagano / ナガノ</b> 所有，仅作非商业粉丝交流）。</div>
+    <div style="margin-top:4px;">🙏 衷心感谢原作者：<b>lokicorvus/crosspet</b>、<b>PC2005-cloud/dsh-pet</b>、<b>QCYTSN/dsh-dafeiyu</b>、<b>hunmer/aboutme-pets</b>、<b>shenliuyu18/dafeiyu-pet-assets</b>。</div>
   </div>
 </div>
 
@@ -496,24 +465,14 @@
 'use strict';
 
 let state = {};
-let allPets = [];
 let allClips = [];
 let selectedCat = '全部';
 const PRESET_CITIES = ['', '深圳', '北京', '上海', '广州', '杭州', '成都'];
-const SPRITE_ACTIONS = [
-  { id: 'wave', label: '👋 元气挥手' },
-  { id: 'jump', label: '✨ 开心跳跃' },
-  { id: 'work', label: '💻 认真努力' },
-  { id: 'review', label: '🤔 思考点头' },
-  { id: 'fail', label: '😭 委屈爆哭' },
-  { id: 'wait', label: '💤 困困发呆' },
-  { id: 'idle', label: '🐾 待机呼吸' },
-];
 const GREETINGS = [
   '主人来啦~ 点下方按钮召唤我到手机桌面上陪你摸鱼吧！',
-  '嘿嘿，长按桌面上的我可以随时回来换角色和动作哦~',
+  '嘿嘿，长按桌面上的我可以随时回来换动作哦~',
   '偷偷告诉你，把我拖到屏幕最边边会缩进去偷看你玩手机！',
-  '吉伊卡哇全员 9 只也来串门啦，在下面横滑就能切换吉伊、小八和乌萨奇！',
+  '摇一摇手机看看会发生什么…（先说好别摇太狠！）',
 ];
 
 function playSparkleGreeting() {
@@ -522,54 +481,30 @@ function playSparkleGreeting() {
 
 function levelLabel(pats, feeds) {
   const score = (pats || 0) + (feeds || 0) * 3;
-  if (score >= 200) return 'Lv.5 灵魂伙伴 ♥';
+  if (score >= 200) return 'Lv.5 灵魂鱼友 ♥';
   if (score >= 80) return 'Lv.4 贴贴挚友';
   if (score >= 30) return 'Lv.3 亲密搭子';
-  if (score >= 10) return 'Lv.2 熟络伙伴';
-  return 'Lv.1 萌新伙伴';
-}
-
-function renderPetStrip() {
-  if (!allPets.length && window.AndroidApp) {
-    try { allPets = JSON.parse(AndroidApp.getPetsJson()); } catch (_) { allPets = []; }
-  }
-  const curId = state.selectedPetId || 'dsh-dafeiyu';
-  const cur = allPets.find(p => p.id === curId) || allPets[0];
-  if (cur) {
-    document.getElementById('heroImg').src = cur.preview || 'pets/dsh-dafeiyu/cover.webp';
-    document.querySelector('.hero-title').textContent = cur.id === 'dsh-dafeiyu' ? '大肥鱼的深海小屋' : `${cur.displayName} 的秘密基地`;
-  }
-  document.getElementById('petCountLbl').textContent = `共 ${allPets.length} 位伙伴 · 横滑切换`;
-  document.getElementById('petStrip').innerHTML = allPets.map(p =>
-    `<div class="pet-card ${p.id === curId ? 'active' : ''}" onclick="choosePet('${p.id}')">` +
-    `<img src="${p.preview}" alt="${p.displayName}">` +
-    `<div class="pet-card-name">${p.displayName.replace(' (183动作)', '')}</div>` +
-    `<div class="pet-card-grp">${p.group}</div></div>`
-  ).join('');
-}
-
-function choosePet(id) {
-  if (window.AndroidApp) AndroidApp.selectPet(id);
+  if (score >= 10) return 'Lv.2 熟络鱼友';
+  return 'Lv.1 萌新鱼友';
 }
 
 function renderState(s) {
   state = s || {};
-  renderPetStrip();
   document.getElementById('runDot').className = 'dot' + (s.running ? ' on' : '');
-  document.getElementById('runTxt').textContent = s.running ? '正在桌面陪伴中 🐾' : '在小屋休息中';
+  document.getElementById('runTxt').textContent = s.running ? '正在桌面陪伴中 🐟' : '在小屋休息中';
   document.getElementById('stDays').textContent = s.days || 1;
   document.getElementById('stPats').textContent = s.pats || 0;
   document.getElementById('stFeeds').textContent = s.feeds || 0;
   document.getElementById('lvTag').textContent = levelLabel(s.pats, s.feeds);
-  document.getElementById('clipCountLbl').textContent = state.selectedPetId === 'dsh-dafeiyu' ? `内置 ${s.clipCount || 183} 动作` : '9 套全动画精灵';
+  document.getElementById('clipCountLbl').textContent = `内置 ${s.clipCount || 183} 动作`;
 
   const cta = document.getElementById('ctaBtn');
   if (s.running) {
-    cta.textContent = '💤 让萌宠先回小屋';
+    cta.textContent = '💤 让大肥鱼先回小屋';
     cta.className = 'cta-btn stop';
     document.getElementById('heroSpeech').textContent = '我已经跳到手机桌面上啦！现在切回微信或桌面就能看到我~';
   } else {
-    cta.textContent = '✨ 召唤萌宠到桌面 ✨';
+    cta.textContent = '✨ 召唤大肥鱼到桌面 ✨';
     cta.className = 'cta-btn';
   }
 
@@ -615,18 +550,6 @@ function saveBool(k, v) { if (window.AndroidApp) AndroidApp.setBool(k, !!v); }
 function applyCity(c) { if (window.AndroidApp) { AndroidApp.setWeatherCity(c || ''); refreshAppState(); } }
 
 function openLibrary() {
-  if (state.selectedPetId && state.selectedPetId !== 'dsh-dafeiyu') {
-    document.querySelector('.sheet-title').textContent = '🎭 精灵动作点播';
-    document.getElementById('search').style.display = 'none';
-    document.getElementById('catBar').innerHTML = '';
-    document.getElementById('clipGrid').innerHTML = SPRITE_ACTIONS.map(a =>
-      `<button class="clip-btn" onclick="playSprite('${a.id}')">${a.label}</button>`
-    ).join('');
-    document.getElementById('modal').classList.add('open');
-    return;
-  }
-  document.querySelector('.sheet-title').textContent = '🎭 大肥鱼 183 动作图鉴';
-  document.getElementById('search').style.display = 'block';
   if (!allClips.length && window.AndroidApp) {
     try { allClips = JSON.parse(AndroidApp.getClipsJson()); } catch (_) { allClips = []; }
   }
@@ -637,10 +560,6 @@ function openLibrary() {
   ).join('');
   renderClipGrid();
   document.getElementById('modal').classList.add('open');
-}
-function playSprite(act) {
-  if (window.AndroidApp) AndroidApp.playSpriteAction(act);
-  closeLibrary();
 }
 function closeLibrary() { document.getElementById('modal').classList.remove('open'); }
 function selectCat(c) {

@@ -170,11 +170,6 @@ struct PetDialogue {
     static func lines(for petID: String, event: Event) -> [String] {
         let lower = petID.lowercased()
         let isFish = lower.contains("dafeiyu") || lower.contains("deepseek")
-        let isJiyi = lower.contains("jiyi") || lower.contains("chiikawa")
-        let isHachiware = lower.contains("hachiware")
-        let isUsagi = lower.contains("usagi")
-        let isMomonga = lower.contains("momonga")
-        let isKuri = lower.contains("kurimanju")
         let isHunyuan = lower.contains("hunyuan")
         let isGPT = lower.contains("chatgpt") || lower.contains("gpt")
         let isClaude = lower.contains("claude")
@@ -182,11 +177,6 @@ struct PetDialogue {
         switch event {
         case .hello:
             if isFish { return ["大肥鱼报到！183 个动作全就位啦~", "呜哇，我游过来陪你啦~", "先声明，我才不胖！"] }
-            if isJiyi { return ["哇…哇啊！（吉伊来陪你啦~）", "呜呜，今天也要鼓起勇气加油哦！", "吉伊报到！请多关照~"] }
-            if isHachiware { return ["竟然是小八来陪你干活吗？！太好了呢！", "小八来啦~ 晚上要不要一起吃郎拉面？"] }
-            if isUsagi { return ["呀哈！！乌拉！！", "普鲁鲁鲁——（乌萨奇闪亮登场！）", "呜啦啦啦！"] }
-            if isMomonga { return ["快夸我可爱！快点！", "莫莫咖来啦，有什么好吃的快交出来~"] }
-            if isKuri { return ["哈——（吨吨吨）栗馒头前辈来陪你了~", "辛苦啦，休息会儿喝一口吧~"] }
             if isHunyuan { return ["混元娘来啦，今天算点什么呢？", "泡好茶了，随时可以开工~"] }
             if isGPT { return ["龙妈上线，今天也一起加油吧！", "有什么新想法吗？随时叫我~"] }
             if isClaude { return ["带着书本过来陪你写代码啦~", "慢慢来，我在旁边陪着你呢。"] }
@@ -194,10 +184,6 @@ struct PetDialogue {
 
         case .patHead:
             if isFish { return ["嘿嘿，摸摸头最舒服啦~", "再摸呆毛要翘起来啦！", "嗯哼，算你识货！", "摸头可以，别捏脸~"] }
-            if isJiyi { return ["哇啊…摸摸小圆耳好开心！", "呜呜，谢谢摸摸~", "嘿嘿（害羞脸红）"] }
-            if isHachiware { return ["好耶！被摸头了好开心呢！", "耳朵痒痒的哈哈~"] }
-            if isUsagi { return ["呀哈！！", "乌拉！（开心蹦跶）", "哈？嘿嘿~"] }
-            if isMomonga { return ["哼哼，再多摸摸夸夸我！", "我是不是最可爱的？"] }
             if isHunyuan { return ["嗯，今天表现不错呢~", "红围巾可别弄乱啦！"] }
             if isGPT { return ["龙角很敏感的，轻点摸~", "嘿嘿，被夸奖啦！"] }
             if isClaude { return ["谢谢摸摸，感觉更有灵感了！", "好温柔呀~"] }

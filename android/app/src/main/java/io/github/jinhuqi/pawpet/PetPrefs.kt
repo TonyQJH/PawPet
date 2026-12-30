@@ -11,15 +11,6 @@ data class ClipItem(
     val durationSec: Double
 )
 
-data class PetInfo(
-    val id: String,
-    val displayName: String,
-    val group: String,
-    val kind: String, // "webmPack" | "spritesheet"
-    val previewRelPath: String,
-    val sheetRelPath: String = ""
-)
-
 enum class PetSize(val key: String, val label: String, val widthDp: Int, val heightDp: Int) {
     SMALL("small", "小", 142, 134),
     MEDIUM("medium", "中 (推荐)", 176, 162),
@@ -39,10 +30,6 @@ class PetPrefs(context: Context) {
             sp.edit().putLong("firstMetMs", System.currentTimeMillis()).apply()
         }
     }
-
-    var selectedPetId: String
-        get() = sp.getString("selectedPetId", "dsh-dafeiyu") ?: "dsh-dafeiyu"
-        set(v) { sp.edit().putString("selectedPetId", v).apply() }
 
     var mode: String
         get() = sp.getString("mode", "wander") ?: "wander"
@@ -119,52 +106,12 @@ class PetPrefs(context: Context) {
     }
 
     companion object {
-        private val CHIIKAWA_ORDER = listOf("jiyi", "hachiware", "usagi", "momonga", "shisa", "kurimanju", "tashi", "na-haizi", "goblin")
-
-        fun discoverPets(context: Context): List<PetInfo> {
-            val am = context.assets
-            val out = ArrayList<PetInfo>()
-
-            // 1) DSH 大肥鱼 (183 actions)
-            out.add(PetInfo(
-                id = "dsh-dafeiyu",
-                displayName = "大肥鱼 (183动作)",
-                group = "大肥鱼",
-                kind = "webmPack",
-                previewRelPath = "pets/dsh-dafeiyu/cover.webp"
-            ))
-
-            // 2) Chiikawa friends (spritesheet.webp packs!)
-            val dirs = try { am.list("pets")?.toList() ?: emptyList() } catch (_: Exception) { emptyList() }
-            val ordered = CHIIKAWA_ORDER.filter { dirs.contains(it) } + dirs.filter { it != "dsh-dafeiyu" && !CHIIKAWA_ORDER.contains(it) }
-            for (dir in ordered) {
-                try {
-                    val raw = am.open("pets/$dir/pet.json").bufferedReader().use { it.readText() }
-                    val meta = JSONObject(raw)
-                    val id = meta.optString("id", dir).ifEmpty { dir }
-                    val name = meta.optString("displayName", id).ifEmpty { id }
-                    val sheetFile = meta.optString("spritesheetPath", "spritesheet.webp").ifEmpty { "spritesheet.webp" }
-                    val files = am.list("pets/$dir")?.toSet() ?: emptySet()
-                    if (!files.contains(sheetFile)) continue
-                    val preview = if (files.contains("preview.png")) "pets/$dir/preview.png" else "pets/$dir/$sheetFile"
-                    out.add(PetInfo(
-                        id = id,
-                        displayName = name,
-                        group = if (CHIIKAWA_ORDER.contains(dir)) "吉伊卡哇" else "其他宠物",
-                        kind = "spritesheet",
-                        previewRelPath = preview,
-                        sheetRelPath = "pets/$dir/$sheetFile"
-                    ))
-                } catch (_: Exception) {}
-            }
-            return out
-        }
-
         fun discoverClips(context: Context): List<ClipItem> {
             val am = context.assets
             val out = ArrayList<ClipItem>(190)
             val seen = HashSet<String>()
 
+            // 1) Core 16 clips in assets/pets/dsh-dafeiyu/core/*.webm
             try {
                 val coreFiles = am.list("pets/dsh-dafeiyu/core")?.sorted() ?: emptyList()
                 for (name in coreFiles) {
@@ -176,6 +123,7 @@ class PetPrefs(context: Context) {
                 }
             } catch (_: Exception) {}
 
+            // 2) 167 plus clips in assets/pets/dsh-dafeiyu/manifest.json
             try {
                 val raw = am.open("pets/dsh-dafeiyu/manifest.json").bufferedReader().use { it.readText() }
                 val root = JSONObject(raw)
@@ -194,20 +142,16 @@ class PetPrefs(context: Context) {
             return out
         }
 
-        fun encodeUrl(baseUrl: String, relPath: String): String {
-            val encodedPath = relPath.split("/").joinToString("/") { seg ->
-                java.net.URLEncoder.encode(seg, "UTF-8").replace("+", "%20")
-            }
-            return "$baseUrl/$encodedPath"
-        }
-
         fun clipsToJson(clips: List<ClipItem>, baseUrl: String): String {
             val arr = JSONArray()
             for (c in clips) {
+                val encodedPath = c.relPath.split("/").joinToString("/") { seg ->
+                    java.net.URLEncoder.encode(seg, "UTF-8").replace("+", "%20")
+                }
                 arr.put(JSONObject().apply {
                     put("id", c.id)
                     put("category", c.category)
-                    put("url", encodeUrl(baseUrl, c.relPath))
+                    put("url", "$baseUrl/$encodedPath")
                     put("duration", c.durationSec)
                 })
             }
