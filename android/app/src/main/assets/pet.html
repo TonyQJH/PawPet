@@ -34,12 +34,12 @@
     width: 34%; height: 6px; border-radius: 50%;
     background: rgba(0, 0, 0, 0.15); pointer-events: none;
   }
-  #cover, .vid {
+  #cover, .vid, #sprite {
     position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
     height: 94%; width: auto; max-width: 100%;
     object-fit: contain; pointer-events: none;
   }
-  .vid { opacity: 0; z-index: 1; }
+  .vid, #sprite { opacity: 0; z-index: 1; }
   #fx { position: absolute; inset: 0; pointer-events: none; z-index: 20; }
 </style>
 </head>
@@ -49,7 +49,7 @@
   <div id="pet-box">
     <div id="shadow"></div>
     <img id="cover" alt="">
-    <!-- Double-buffered dual <video> eliminates ALL blank/vanish flashes on tap, feed, drag & clip switch! -->
+    <canvas id="sprite"></canvas>
     <video id="videoA" class="vid" muted playsinline preload="auto"></video>
     <video id="videoB" class="vid" muted playsinline preload="auto"></video>
   </div>
@@ -62,6 +62,8 @@ const bubbleEl = document.getElementById('bubble');
 const petBox = document.getElementById('pet-box');
 const shadowEl = document.getElementById('shadow');
 const coverEl = document.getElementById('cover');
+const spriteCanvas = document.getElementById('sprite');
+const spriteCtx = spriteCanvas.getContext('2d');
 const videoA = document.getElementById('videoA');
 const videoB = document.getElementById('videoB');
 const fxCanvas = document.getElementById('fx');
@@ -77,6 +79,18 @@ function resizeFX() {
 }
 window.addEventListener('resize', resizeFX);
 resizeFX();
+
+const CODEX_ROWS = {
+  idle: { row: 0, frames: 6, fps: 6.0 },
+  walkRight: { row: 1, frames: 8, fps: 9.0 },
+  walkLeft: { row: 2, frames: 8, fps: 9.0 },
+  wave: { row: 3, frames: 4, fps: 7.5 },
+  jump: { row: 4, frames: 5, fps: 9.0 },
+  fail: { row: 5, frames: 8, fps: 6.5 },
+  wait: { row: 6, frames: 6, fps: 4.5 },
+  work: { row: 7, frames: 6, fps: 6.0 },
+  review: { row: 8, frames: 6, fps: 6.0 },
+};
 
 const BIO_PERIODS = {
   morning: { id: 'morning', clips: ['刷牙','洗脸','扎马尾','手冲咖啡','手摇磨咖啡','铺床单','压腿拉伸','被阳光晃眼','超大伸懒腰'], greeting: '早安呀！先刷牙洗脸冲杯咖啡再开工~' },
@@ -112,7 +126,6 @@ function getBioPeriod() {
   if (m >= 1230 && m < 1380) return BIO_PERIODS.nightRelax;
   return BIO_PERIODS.lateNight;
 }
-
 function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
 // Spin detector
@@ -151,33 +164,17 @@ function spinPush(x, y, t) {
   return false;
 }
 
-// Double-buffered video switcher (ZERO blank frames!)
-let activeVid = videoA;
-let standbyVid = videoB;
-let requestedURL = null;
-let requestedLoopStart = 0;
-let requestedLoopEnd = null;
-let loadToken = 0;
-let activeLoopStart = 0;
-let activeLoopEnd = null;
-let videoReady = false;
-let activeFlipX = false;
+// Double-buffered dual <video> switcher (0ms flash for 大肥鱼)
+let activeVid = videoA, standbyVid = videoB;
+let requestedURL = null, requestedLoopStart = 0, requestedLoopEnd = null;
+let loadToken = 0, activeLoopStart = 0, activeLoopEnd = null;
+let videoReady = false, activeFlipX = false;
 
-function bindLoopHandlers(v) {
-  v.addEventListener('timeupdate', () => {
-    if (v === activeVid && activeLoopEnd && v.currentTime >= activeLoopEnd) {
-      v.currentTime = activeLoopStart;
-    }
-  });
-  v.addEventListener('ended', () => {
-    if (v === activeVid) {
-      v.currentTime = activeLoopStart;
-      v.play().catch(() => {});
-    }
-  });
+function bindLoop(v) {
+  v.addEventListener('timeupdate', () => { if (v === activeVid && activeLoopEnd && v.currentTime >= activeLoopEnd) v.currentTime = activeLoopStart; });
+  v.addEventListener('ended', () => { if (v === activeVid) { v.currentTime = activeLoopStart; v.play().catch(() => {}); } });
 }
-bindLoopHandlers(videoA);
-bindLoopHandlers(videoB);
+bindLoop(videoA); bindLoop(videoB);
 
 function playVideo(url, s = 0, e = null, desiredFlip = false) {
   if (!url) return;
@@ -186,64 +183,38 @@ function playVideo(url, s = 0, e = null, desiredFlip = false) {
     if (videoReady && activeVid.paused) activeVid.play().catch(() => {});
     return;
   }
-  requestedURL = url;
-  requestedLoopStart = s;
-  requestedLoopEnd = e;
-  videoReady = false;
+  requestedURL = url; requestedLoopStart = s; requestedLoopEnd = e; videoReady = false;
   const myToken = ++loadToken;
   const target = standbyVid;
-
   const commitSwap = () => {
-    if (myToken !== loadToken) return;
-    const prev = activeVid;
-    activeVid = target;
-    standbyVid = prev;
-    activeLoopStart = s;
-    activeLoopEnd = e;
-    activeFlipX = desiredFlip;
-
-    // Atomic GPU swap: bring new decoded video to front BEFORE hiding old one!
-    activeVid.style.zIndex = '2';
-    activeVid.style.opacity = '1';
-    coverEl.style.opacity = '0';
-    standbyVid.style.zIndex = '1';
-    standbyVid.style.opacity = '0';
-    standbyVid.pause();
+    if (myToken !== loadToken || petKind !== 'webmPack') return;
+    const prev = activeVid; activeVid = target; standbyVid = prev;
+    activeLoopStart = s; activeLoopEnd = e; activeFlipX = desiredFlip;
+    activeVid.style.zIndex = '2'; activeVid.style.opacity = '1'; coverEl.style.opacity = '0';
+    standbyVid.style.zIndex = '1'; standbyVid.style.opacity = '0'; standbyVid.pause();
     videoReady = true;
   };
-
   const playThenSwap = () => {
     if (myToken !== loadToken) return;
     target.play().then(() => {
       if (myToken !== loadToken) return;
-      if (typeof target.requestVideoFrameCallback === 'function') {
-        target.requestVideoFrameCallback(() => commitSwap());
-      } else {
-        requestAnimationFrame(() => requestAnimationFrame(() => commitSwap()));
-      }
+      if (typeof target.requestVideoFrameCallback === 'function') target.requestVideoFrameCallback(commitSwap);
+      else requestAnimationFrame(() => requestAnimationFrame(commitSwap));
     }).catch(() => {});
   };
-
   target.onloadeddata = () => {
     if (myToken !== loadToken) return;
     if (s > 0) {
-      target.onseeked = () => {
-        target.onseeked = null;
-        playThenSwap();
-      };
-      try { target.currentTime = s; }
-      catch (_) { target.onseeked = null; playThenSwap(); }
-    } else {
-      playThenSwap();
-    }
+      target.onseeked = () => { target.onseeked = null; playThenSwap(); };
+      try { target.currentTime = s; } catch (_) { target.onseeked = null; playThenSwap(); }
+    } else playThenSwap();
   };
-
-  target.pause();
-  target.src = url;
-  target.load();
+  target.pause(); target.src = url; target.load();
 }
 
 // State
+let petKind = 'webmPack', petId = 'dsh-dafeiyu', petName = '大肥鱼', isPixelArt = false, hasSnackFeeding = true;
+let spriteImg = null, spriteAction = 'idle', spriteFrame = 0, spriteElapsed = 0;
 let clips = [], byID = new Map();
 let prefs = { mode: 'wander', bubblesEnabled: true, bioClockEnabled: true, chimeEnabled: true, musicReactionEnabled: true, weatherEnabled: true, weatherCity: '' };
 let activeClipID = null, vx = 0, vy = 0, facingLeft = false;
@@ -252,6 +223,9 @@ let stateUntil = 0, manualOverrideUntil = 0, lastIdleKey = null, idleStreak = 0,
 let lastPeriodID = null, lastChimeSlot = null, currentWeather = null, lastWeatherMs = 0;
 let dragSmoothVX = 0, lastHorizMove = 0, dragTilt = 0, squashStart = -10, hearts = [];
 let bubbleTimer = null;
+
+function isChiikawa() { return petId.includes('chiikawa'); }
+function isHachiware() { return petId.includes('hachiware'); }
 
 function showBubble(text, dur = 3.6) {
   if (!prefs.bubblesEnabled || !text) return;
@@ -269,11 +243,17 @@ function spawnHearts(count) {
     hearts.push({ x: cx + sp * 12, y: cy, vx: sp * 12, vy: -(32 + Math.random() * 16), born: now + i * 0.06, scale: 0.9 + Math.random() * 0.25 });
   }
 }
-
 function avail(ids) { return ids.map(id => byID.get(id)).filter(Boolean); }
+
+function helloLine() {
+  if (isChiikawa()) return pick(['哇…哇啊！（吉伊报到啦~）', '呜呜，今天也要鼓起勇气一起加油！']);
+  if (isHachiware()) return pick(['竟然是小八来陪你吗？！太好了呢！', '小八来啦~ 晚上要不要一起吃郎拉面？']);
+  return `大肥鱼报到！${clips.length} 个动作全就位啦~`;
+}
 
 function pickMusic(now) {
   vx = 0; vy = 0;
+  if (petKind === 'spritesheet') { spriteAction = Math.random() < 0.5 ? 'jump' : 'wave'; stateUntil = now + 4.5; return; }
   const pool = avail(MUSIC_CLIPS);
   if (!pool.length) return;
   const filtered = pool.filter(c => c.id !== lastIdleKey);
@@ -285,22 +265,33 @@ function chooseNext(now) {
   const period = getBioPeriod();
   if (edgePeek) {
     vx = 0; vy = 0;
-    activeClipID = (Math.random() < 0.38 && byID.has('害羞捂脸偷看')) ? '害羞捂脸偷看' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : null);
+    if (petKind === 'spritesheet') { spriteAction = 'idle'; }
+    else { activeClipID = (Math.random() < 0.38 && byID.has('害羞捂脸偷看')) ? '害羞捂脸偷看' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : null); }
     stateUntil = now + 9.5;
     return;
   }
-  const hasWalk = byID.has('走路');
+  const hasWalk = petKind === 'spritesheet' || byID.has('走路');
   const roamProb = (prefs.bioClockEnabled && period.id === 'lateNight') ? 0.26 : 0.48;
   if (prefs.mode === 'wander' && hasWalk && (Math.random() < roamProb || idleStreak >= 2)) {
     idleStreak = 0;
     const r = Math.random(), dur = 3.2 + Math.random() * 3.0;
     const diagVY = pick([-34, -18, 0, 18, 34]);
+    if (petKind === 'spritesheet') {
+      const goRight = r < 0.5;
+      spriteAction = goRight ? 'walkRight' : 'walkLeft';
+      facingLeft = !goRight; vx = goRight ? 62 : -62; vy = diagVY; stateUntil = now + dur; return;
+    }
     if (r < 0.36) { activeClipID = '走路'; facingLeft = false; vx = 58; vy = diagVY; stateUntil = now + dur; return; }
     if (r < 0.72) { activeClipID = '走路'; facingLeft = true; vx = -58; vy = diagVY; stateUntil = now + dur; return; }
     if (r < 0.86 && byID.has('开合跳')) { activeClipID = '开合跳'; facingLeft = Math.random() < 0.5; vx = facingLeft ? -18 : 18; vy = -54; stateUntil = now + Math.min(dur, 4.2); return; }
     if (byID.has('滑雪')) { activeClipID = '滑雪'; facingLeft = Math.random() < 0.5; vx = facingLeft ? -26 : 26; vy = 56; stateUntil = now + Math.min(dur, 4.2); return; }
   }
   idleStreak++; vx = 0; vy = 0;
+  if (petKind === 'spritesheet') {
+    spriteAction = pick(['idle','wave','jump','work','review','wait']);
+    stateUntil = now + 7.0;
+    return;
+  }
   const isNight = period.id === 'nightRelax' || period.id === 'lateNight';
   if (prefs.weatherEnabled && currentWeather && Math.random() < 0.22) {
     const wp = avail(currentWeather.clips(isNight));
@@ -335,9 +326,9 @@ function fetchWeather(announce) {
     };
     if (announce && !isDragging && !musicActive && !teaserActive) {
       const msg = kind === 'rain' ? `${cName} 正在下雨 (${temp}°C)，出门记得带伞呀~`
-        : kind === 'snow' ? `${cName} 下雪啦 (${temp}°C)！一起堆雪人吧~`
-        : kind === 'wind' ? `${cName} 外面风好大，帽子都要吹跑啦~`
-        : `${cName} 当前 ${temp}°C，大肥鱼陪你一起摸鱼~`;
+        : kind === 'snow' ? `${cName} 下雪啦 (${temp}°C)！注意保暖哦~`
+        : kind === 'wind' ? `${cName} 外面风好大，小心着凉~`
+        : `${cName} 当前 ${temp}°C，陪你一起开心摸鱼~`;
       showBubble(msg, 4.0);
     }
   }).catch(() => {});
@@ -352,10 +343,17 @@ function pollChime(now) {
   lastChimeSlot = key;
   const t = `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
   vx = 0; vy = 0;
-  const pref = m === 0 ? '摇铃铛报喜' : (h % 2 === 0 ? '摇铃铛报喜' : '敲木鱼祈福');
-  const c = byID.get(pref) || byID.get('摇铃铛报喜');
-  if (c) { activeClipID = c.id; stateUntil = now + Math.min(c.duration, 8.5); manualOverrideUntil = stateUntil; }
-  const msg = (h === 12 && m === 0) ? '🔔 12:00 整点报时，干饭时间到啦~'
+  if (petKind === 'spritesheet') {
+    spriteAction = m === 0 ? 'jump' : 'wave';
+    stateUntil = now + 6.5; manualOverrideUntil = stateUntil;
+  } else {
+    const pref = m === 0 ? '摇铃铛报喜' : (h % 2 === 0 ? '摇铃铛报喜' : '敲木鱼祈福');
+    const c = byID.get(pref) || byID.get('摇铃铛报喜');
+    if (c) { activeClipID = c.id; stateUntil = now + Math.min(c.duration, 8.5); manualOverrideUntil = stateUntil; }
+  }
+  const msg = isChiikawa() ? `🔔 ${t} 啦！吉伊提醒你记得喝水休息哦~`
+    : isHachiware() ? `🔔 小八报时：${t} 啦！${h === 12 ? '要不要一起吃郎拉面？' : '继续加油呢！'}`
+    : (h === 12 && m === 0) ? '🔔 12:00 整点报时，干饭时间到啦~'
     : (h === 18 && m === 0) ? '🔔 18:00 整点啦，准备下班干饭咯~'
     : (h >= 23 || h <= 5) ? `🔔 ${t} 啦，夜深了早点睡觉护肝哦…`
     : (m === 0 ? `🔔 叮当！现在是 ${t} 整点报时~` : `🔔 叮当！现在是 ${t} 半点报时~`);
@@ -363,18 +361,47 @@ function pollChime(now) {
 }
 
 // Kotlin -> JS Bridge Hooks
-window.petInit = (clipList, coverUrl, prefObj) => {
+window.petInit = (clipList, coverUrl, prefObj, meta) => {
   clips = clipList || [];
   byID = new Map(clips.map(c => [c.id, c]));
+  petKind = (meta && meta.kind) || 'webmPack';
+  petId = (meta && meta.id) || 'dsh-dafeiyu';
+  petName = (meta && meta.displayName) || '大肥鱼';
+  isPixelArt = Boolean(meta && meta.isPixelArt);
+  hasSnackFeeding = (meta && typeof meta.hasSnackFeeding === 'boolean') ? meta.hasSnackFeeding : (petKind === 'webmPack');
   coverEl.src = coverUrl || '';
   prefs = Object.assign(prefs, prefObj || {});
   const now = performance.now() / 1000;
+  vx = 0; vy = 0; activeFlipX = false;
   const d = new Date();
   if (d.getMinutes() === 0 || d.getMinutes() === 30) lastChimeSlot = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()} ${d.getHours()}:${d.getMinutes()}`;
   lastPeriodID = getBioPeriod().id;
-  activeClipID = byID.has('点击回应-元气挥手') ? '点击回应-元气挥手' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : (clips[0] && clips[0].id));
+
+  if (petKind === 'spritesheet') {
+    videoA.pause(); videoB.pause();
+    videoA.style.opacity = '0'; videoB.style.opacity = '0';
+    coverEl.style.opacity = '0';
+    spriteCanvas.style.opacity = '1';
+    spriteCanvas.style.zIndex = '3';
+    spriteCanvas.style.imageRendering = isPixelArt ? 'pixelated' : 'auto';
+    spriteAction = 'wave'; spriteFrame = 0; spriteElapsed = 0;
+    const img = new Image();
+    img.onload = () => {
+      spriteImg = img;
+      const cw = Math.floor(img.width / 8);
+      const ch = Math.floor((208 * cw) / 192);
+      spriteCanvas.width = cw; spriteCanvas.height = ch;
+    };
+    img.src = (meta && meta.sheetUrl) || '';
+  } else {
+    spriteImg = null;
+    spriteCanvas.style.opacity = '0';
+    coverEl.style.opacity = '1';
+    requestedURL = null;
+    activeClipID = byID.has('点击回应-元气挥手') ? '点击回应-元气挥手' : (byID.has('待机呼吸休闲') ? '待机呼吸休闲' : (clips[0] && clips[0].id));
+  }
   stateUntil = now + 4.5;
-  showBubble(`大肥鱼报到！${clips.length} 个动作全就位啦~`, 4.0);
+  showBubble(helloLine(), 4.0);
   setTimeout(() => fetchWeather(false), 2500);
 };
 
@@ -385,9 +412,41 @@ window.petUpdatePrefs = (prefObj) => {
   if (prefs.weatherEnabled && prefs.weatherCity !== prevCity) fetchWeather(true);
 };
 
+window.petTriggerSprite = (act) => {
+  const now = performance.now() / 1000;
+  vx = 0; vy = 0; dizzyUntil = 0;
+  spriteAction = act || 'wave'; spriteFrame = 0; spriteElapsed = 0;
+  stateUntil = now + 7.0; manualOverrideUntil = stateUntil;
+  const lineMap = {
+    wave: isChiikawa() ? '哇啊！挥挥手~' : '嘿嘿，你好呀！',
+    jump: isChiikawa() ? '哇啊！！开心蹦高高！' : '好耶！太棒啦！',
+    fail: isChiikawa() ? '呜哇…吉伊吓一跳…' : '呜呜…耳朵耷拉下来了…',
+    review: isChiikawa() ? '嗯…吉伊认真想想…' : '我想想看，说不定有办法呢！',
+    work: isChiikawa() ? '努力拔草挣钱中！' : '干劲满满，冲呀！',
+    wait: '乖乖等你哦…',
+  };
+  if (lineMap[spriteAction]) showBubble(lineMap[spriteAction]);
+};
+
 window.petPat = (zone, isDouble) => {
   const now = performance.now() / 1000;
   vx = 0; vy = 0; dizzyUntil = 0;
+
+  if (petKind === 'spritesheet') {
+    if (window.AndroidPet) window.AndroidPet.onStatUpdate(false);
+    if (isDouble) {
+      spriteAction = 'jump'; spriteFrame = 0; stateUntil = now + 5.0; manualOverrideUntil = stateUntil;
+      showBubble(isChiikawa() ? '哇啊！！吉伊开心蹦起来啦！' : '好耶！小八开心跳高高！');
+      spawnHearts(4); squashStart = now; return;
+    }
+    spriteAction = zone === 'face' ? 'fail' : (zone === 'body' ? 'jump' : 'wave');
+    spriteFrame = 0; stateUntil = now + 4.8; manualOverrideUntil = stateUntil;
+    const msg = isChiikawa()
+      ? (zone === 'face' ? '呜哇…别戳吉伊的脸啦…' : pick(['哇啊…摸摸小圆耳好开心！', '呜呜，谢谢摸摸~']))
+      : (zone === 'face' ? '呜哇，吓小八一跳！' : pick(['好耶！被摸头了好开心呢！', '蓝耳朵痒痒的哈哈~']));
+    showBubble(msg); spawnHearts(3); squashStart = now; return;
+  }
+
   if (window.AndroidPet) window.AndroidPet.onStatUpdate(!!isDouble);
   if (isDouble) {
     recentPats = [];
@@ -430,6 +489,10 @@ window.petTriggerClip = (id) => {
 };
 
 window.petRandomClip = () => {
+  if (petKind === 'spritesheet') {
+    window.petTriggerSprite(pick(['wave','jump','fail','review','work','wait']));
+    return;
+  }
   const all = clips.filter(c => c.id !== '走路'); if (!all.length) return;
   window.petTriggerClip(pick(all).id);
 };
@@ -437,8 +500,9 @@ window.petRandomClip = () => {
 window.petDizzy = () => {
   const now = performance.now() / 1000;
   vx = 0; vy = 0; dizzyUntil = now + 3.4; stateUntil = dizzyUntil;
-  activeClipID = byID.has('碰撞回应-眩晕扶额') ? '碰撞回应-眩晕扶额' : (byID.has('无语扶额') ? '无语扶额' : activeClipID);
-  showBubble(pick(['转晕啦…全是小星星…','呜哇别摇大肥鱼了！']));
+  if (petKind === 'spritesheet') spriteAction = 'fail';
+  else activeClipID = byID.has('碰撞回应-眩晕扶额') ? '碰撞回应-眩晕扶额' : (byID.has('无语扶额') ? '无语扶额' : activeClipID);
+  showBubble(isChiikawa() ? '呜哇哇转晕啦…吉伊眼冒金星…' : isHachiware() ? '呜哇！小八的蓝耳朵都要转飞啦…' : pick(['转晕啦…全是小星星…','呜哇别摇大肥鱼了！']));
 };
 
 window.petMusicChanged = (playing) => {
@@ -447,9 +511,11 @@ window.petMusicChanged = (playing) => {
   if (next === musicActive) return;
   musicActive = next;
   if (next) {
-    if (!isDragging && now >= dizzyUntil && !teaserActive) { pickMusic(now); showBubble('♪ 听到音乐啦！开启蹦迪演奏模式~'); }
+    if (!isDragging && now >= dizzyUntil && !teaserActive) { pickMusic(now); showBubble('♪ 听到音乐啦！一起跟着节奏摇摆~'); }
   } else if (now >= manualOverrideUntil) {
-    activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID; stateUntil = now + 4.5;
+    if (petKind === 'spritesheet') spriteAction = 'idle';
+    else activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID;
+    stateUntil = now + 4.5;
     showBubble('音乐停啦，歇口气~');
   }
 };
@@ -459,13 +525,15 @@ window.petSystemEvent = (type, pct) => {
   if (!prefs.bioClockEnabled || isDragging || now < dizzyUntil) return;
   vx = 0; vy = 0;
   if (type === 'pluggedIn') {
-    const c = byID.get('放礼花筒') || byID.get('吃Token');
-    if (c) { activeClipID = c.id; stateUntil = now + 8; manualOverrideUntil = stateUntil; }
+    if (petKind === 'spritesheet') { spriteAction = 'jump'; stateUntil = now + 6; }
+    else { const c = byID.get('放礼花筒') || byID.get('吃Token'); if (c) { activeClipID = c.id; stateUntil = now + 8; } }
+    manualOverrideUntil = stateUntil;
     showBubble(`插上充电器啦 (${pct}%)！能量满格复活~`);
   } else if (type === 'lowBattery') {
-    const c = byID.get('冰箱翻吃的');
-    if (c) { activeClipID = c.id; stateUntil = now + 9; manualOverrideUntil = stateUntil; }
-    showBubble(`电量只剩 ${pct}% 啦，本鱼也快饿扁了…`);
+    if (petKind === 'spritesheet') { spriteAction = 'fail'; stateUntil = now + 6; }
+    else { const c = byID.get('冰箱翻吃的'); if (c) { activeClipID = c.id; stateUntil = now + 9; } }
+    manualOverrideUntil = stateUntil;
+    showBubble(`电量只剩 ${pct}% 啦，快充充电吧…`);
   }
 };
 
@@ -477,10 +545,14 @@ window.petDragMove = (relX, relY, stepX) => {
   const now = performance.now() / 1000;
   dragSmoothVX = dragSmoothVX * 0.55 + stepX * 0.45;
   dragTilt = dragTilt * 0.65 + Math.max(-0.14, Math.min(0.14, stepX * 0.012)) * 0.35;
-  if (Math.abs(dragSmoothVX) > 2.2 && byID.has('走路')) {
-    facingLeft = dragSmoothVX < 0; activeClipID = '走路'; lastHorizMove = now;
-  } else if (activeClipID === '走路' && now - lastHorizMove > 0.55) {
-    activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID;
+  if (Math.abs(dragSmoothVX) > 2.2) {
+    facingLeft = dragSmoothVX < 0;
+    if (petKind === 'spritesheet') spriteAction = facingLeft ? 'walkLeft' : 'walkRight';
+    else if (byID.has('走路')) activeClipID = '走路';
+    lastHorizMove = now;
+  } else if (now - lastHorizMove > 0.55) {
+    if (petKind === 'spritesheet') spriteAction = 'idle';
+    else if (activeClipID === '走路') activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID;
   }
   if (spinPush(relX, relY, now)) window.petDizzy();
 };
@@ -489,29 +561,38 @@ window.petDragEnd = () => {
   isDragging = false; vx = 0; vy = 0; spinReset();
   if (now >= dizzyUntil) {
     if (musicActive) pickMusic(now);
-    else { activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID; stateUntil = now + 4.5; }
+    else {
+      if (petKind === 'spritesheet') spriteAction = 'idle';
+      else activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID;
+      stateUntil = now + 4.5;
+    }
   }
 };
 
 window.petEdgePeek = (edge) => {
   const now = performance.now() / 1000;
   edgePeek = edge; vx = 0; vy = 0;
-  activeClipID = byID.has('害羞捂脸偷看') ? '害羞捂脸偷看' : activeClipID;
+  if (petKind === 'spritesheet') spriteAction = 'idle';
+  else activeClipID = byID.has('害羞捂脸偷看') ? '害羞捂脸偷看' : activeClipID;
   stateUntil = now + 10; manualOverrideUntil = stateUntil;
   showBubble('我躲在屏幕边边偷看你玩手机哦~');
 };
 window.petEdgePopOut = () => {
   const now = performance.now() / 1000;
   edgePeek = null; vx = 0; vy = 0;
-  activeClipID = byID.has('得意炫耀转圈') ? '得意炫耀转圈' : activeClipID;
+  if (petKind === 'spritesheet') spriteAction = 'wave';
+  else activeClipID = byID.has('得意炫耀转圈') ? '得意炫耀转圈' : activeClipID;
   stateUntil = now + 5; manualOverrideUntil = stateUntil;
   spawnHearts(4); squashStart = now; showBubble('被你发现啦！出来陪你玩~');
 };
 window.petSetTeaser = (active) => {
   teaserActive = !!active; vx = 0; vy = 0;
-  showBubble(active ? '🐟 拖动小鱼干，本大肥鱼来抓啦~' : '玩累啦，休息一下~');
+  showBubble(active ? '🐟 拖动小鱼干，我来抓啦~' : '玩累啦，休息一下~');
 };
-window.petHitWall = (left) => { if (left && vx < 0) { vx = Math.abs(vx); facingLeft = false; } else if (!left && vx > 0) { vx = -Math.abs(vx); facingLeft = true; } };
+window.petHitWall = (left) => {
+  if (left && vx < 0) { vx = Math.abs(vx); facingLeft = false; if (petKind === 'spritesheet') spriteAction = 'walkRight'; }
+  else if (!left && vx > 0) { vx = -Math.abs(vx); facingLeft = true; if (petKind === 'spritesheet') spriteAction = 'walkLeft'; }
+};
 window.petHitVerticalWall = (top) => {
   if (top && vy < 0) { vy = Math.abs(vy); if (activeClipID === '开合跳' && byID.has('滑雪')) activeClipID = '滑雪'; }
   else if (!top && vy > 0) { vy = -Math.abs(vy); if (activeClipID === '滑雪' && byID.has('开合跳')) activeClipID = '开合跳'; }
@@ -550,39 +631,55 @@ function tick() {
     const dist = Math.hypot(dx, dy);
     if (dist <= 46) {
       teaserActive = false; vx = 0; vy = 0;
-      const win = avail(['狂喜原地跳','得意炫耀转圈','吃Token']);
-      if (win.length) { activeClipID = pick(win).id; stateUntil = now + 5.5; manualOverrideUntil = stateUntil; }
+      if (petKind === 'spritesheet') { spriteAction = 'jump'; stateUntil = now + 5.0; manualOverrideUntil = stateUntil; }
+      else { const win = avail(['狂喜原地跳','得意炫耀转圈','吃Token']); if (win.length) { activeClipID = pick(win).id; stateUntil = now + 5.5; manualOverrideUntil = stateUntil; } }
       spawnHearts(5); squashStart = now;
-      showBubble('抓到小鱼干啦！咔嚓咔嚓真香~');
+      showBubble('抓到啦！好耶！！');
       window.AndroidPet.onTeaserCaught();
     } else if (dist > 26) {
       const sp = 115; vx = (dx / dist) * sp; vy = (dy / dist) * sp;
       if (Math.abs(dx) > 10) facingLeft = dx < 0;
-      if (-dy > 26 && Math.abs(dx) < (-dy) * 0.6 && byID.has('开合跳')) activeClipID = '开合跳';
+      if (petKind === 'spritesheet') spriteAction = facingLeft ? 'walkLeft' : 'walkRight';
+      else if (-dy > 26 && Math.abs(dx) < (-dy) * 0.6 && byID.has('开合跳')) activeClipID = '开合跳';
       else if (dy > 26 && Math.abs(dx) < dy * 0.65 && byID.has('滑雪')) activeClipID = '滑雪';
       else if (byID.has('走路')) activeClipID = '走路';
     } else { vx = 0; vy = 0; }
   } else if (!isDragging && !dizzy) {
     if (grooving) {
       vx = 0; vy = 0;
-      if (now >= stateUntil) pickMusic(now);
+      if (petKind === 'spritesheet') spriteAction = (Math.floor(now / 2.2) % 2 === 0) ? 'jump' : 'wave';
+      else if (now >= stateUntil) pickMusic(now);
     } else if (now >= stateUntil) {
       chooseNext(now);
     }
   }
 
-  const clip = activeClipID ? byID.get(activeClipID) : null;
   const moving = (vx !== 0 || vy !== 0) && !isDragging && !dizzy && !edgePeek;
-  let ls = 0, le = null, flip = false;
-  if (clip) {
-    if (clip.id === '走路') { ls = 2.6; le = 7.6; flip = !facingLeft; }
-    else if (clip.id === '开合跳' && moving) { ls = 1.4; le = 12.2; }
-    else if (clip.id === '滑雪') { if (moving) { ls = 2.5; le = 12.2; } flip = !facingLeft; }
-    playVideo(clip.url, ls, le, flip);
-  }
-
-  if (moving && videoReady && window.AndroidPet) {
-    window.AndroidPet.moveBy(vx * dt, vy * dt);
+  if (petKind === 'spritesheet') {
+    activeFlipX = false;
+    if (spriteImg) {
+      const meta = CODEX_ROWS[spriteAction] || CODEX_ROWS.idle;
+      spriteElapsed += dt;
+      const delay = 1 / meta.fps;
+      if (spriteElapsed >= delay) { spriteElapsed %= delay; spriteFrame = (spriteFrame + 1) % meta.frames; }
+      const cw = spriteCanvas.width, ch = spriteCanvas.height;
+      const maxRows = Math.max(1, Math.floor(spriteImg.height / ch));
+      const row = Math.min(meta.row, maxRows - 1);
+      spriteCtx.imageSmoothingEnabled = !isPixelArt;
+      spriteCtx.clearRect(0, 0, cw, ch);
+      spriteCtx.drawImage(spriteImg, spriteFrame * cw, row * ch, cw, ch, 0, 0, cw, ch);
+    }
+    if (moving && spriteImg && window.AndroidPet) window.AndroidPet.moveBy(vx * dt, vy * dt);
+  } else {
+    const clip = activeClipID ? byID.get(activeClipID) : null;
+    let ls = 0, le = null, flip = false;
+    if (clip) {
+      if (clip.id === '走路') { ls = 2.6; le = 7.6; flip = !facingLeft; }
+      else if (clip.id === '开合跳' && moving) { ls = 1.4; le = 12.2; }
+      else if (clip.id === '滑雪') { if (moving) { ls = 2.5; le = 12.2; } flip = !facingLeft; }
+      playVideo(clip.url, ls, le, flip);
+    }
+    if (moving && videoReady && window.AndroidPet) window.AndroidPet.moveBy(vx * dt, vy * dt);
   }
 
   const sqAge = now - squashStart;
@@ -591,12 +688,13 @@ function tick() {
     const p = sqAge / 0.34, env = Math.exp(-p * 5.2) * Math.sin(p * Math.PI * 2.5);
     sx = 1 + env * 0.22; sy = 1 - env * 0.20;
   }
+  const pixelBoost = (petKind === 'spritesheet' && isPixelArt) ? 1.24 : 1.0;
   if (!isDragging && Math.abs(dragTilt) > 0.003) dragTilt *= 0.80; else if (!isDragging) dragTilt = 0;
   const peekA = edgePeek === 'left' ? 0.22 : (edgePeek === 'right' ? -0.22 : 0);
   const dizA = dizzy ? Math.sin(now * 8.5) * 0.12 : 0;
   const shX = dizzy ? Math.sin(now * 8.5) * 2.2 : 0;
   shadowEl.style.opacity = (isDragging || edgePeek || Math.abs(vy) > 20) ? '0' : '1';
-  petBox.style.transform = `translateX(${shX.toFixed(1)}px) rotate(${(dragTilt + peekA + dizA).toFixed(4)}rad) scale(${((activeFlipX ? -1 : 1) * sx).toFixed(3)}, ${sy.toFixed(3)})`;
+  petBox.style.transform = `translateX(${shX.toFixed(1)}px) rotate(${(dragTilt + peekA + dizA).toFixed(4)}rad) scale(${((activeFlipX ? -1 : 1) * sx * pixelBoost).toFixed(3)}, ${(sy * pixelBoost).toFixed(3)})`;
 
   fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
   const bodyH = window.innerHeight - 36;

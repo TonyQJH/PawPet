@@ -365,10 +365,16 @@ class PetBrain {
     this.activeClipID = this.byID.has('点击回应-元气挥手') ? '点击回应-元气挥手' : (this.byID.has('待机呼吸休闲') ? '待机呼吸休闲' : null);
     this.spriteAction = 'wave';
     this.stateUntil = now + 4.5;
-    const isFish = /dafeiyu|大肥鱼|deepseek/i.test(petName || '');
-    this.pendingBubble = isFish
-      ? `大肥鱼报到！${this.clips.length} 个原版动作全就位啦~`
-      : `${petName || '桌宠'}报到！今天也请多关照~`;
+    const raw = petName || '';
+    if (/dafeiyu|大肥鱼|deepseek/i.test(raw)) {
+      this.pendingBubble = `大肥鱼报到！${this.clips.length} 个原版动作全就位啦~`;
+    } else if (/chiikawa|吉伊/i.test(raw)) {
+      this.pendingBubble = '哇…哇啊！（吉伊报到啦，今天也一起加油~）';
+    } else if (/hachiware|小八/i.test(raw)) {
+      this.pendingBubble = '竟然是小八来陪你干活吗？！太好了呢！';
+    } else {
+      this.pendingBubble = `${raw || '桌宠'}报到！今天也请多关照~`;
+    }
   }
 
   onPat(now, zone = 'head', doubleClick = false) {
@@ -385,15 +391,17 @@ class PetBrain {
         const clip = this.byID.get(chosen.id);
         this.activeClipID = clip.id;
         this.stateUntil = now + Math.min(clip.duration, 12.0);
+        this.manualOverrideUntil = this.stateUntil;
         this.pendingBubble = chosen.bubble;
+        return { hearts: 4, isFeed: true };
       } else {
         this.activeClipID = null;
         this.spriteAction = 'jump';
-        this.stateUntil = now + 6.0;
-        this.pendingBubble = '干饭时间到！补充能量~';
+        this.stateUntil = now + 5.5;
+        this.manualOverrideUntil = this.stateUntil;
+        this.pendingBubble = '哇啊！开心蹦高高~';
+        return { hearts: 4, isFeed: false };
       }
-      this.manualOverrideUntil = this.stateUntil;
-      return { hearts: 4, isFeed: true };
     }
 
     this.recentPats = this.recentPats.filter(t => now - t < 2.4);
@@ -417,7 +425,7 @@ class PetBrain {
 
     const zoneMap = {
       head: { ids: ['点击回应-元气挥手', '待机呼吸休闲'], sprite: 'wave', lines: ['嘿嘿，摸摸头最舒服啦~', '再摸呆毛要翘起来啦！', '摸头可以，别捏脸~'], hearts: 3 },
-      face: { ids: ['害羞捂脸偷看', '生气鼓腮跺脚', '尴尬抠手指', '打滚-原地'], sprite: 'jump', lines: ['呜哇不许捏脸！才没有肉嘟嘟！', '戳、戳脸干嘛呀（害羞捂脸）', '哼！再戳本鱼要鼓腮帮子啦！'], hearts: 2 },
+      face: { ids: ['害羞捂脸偷看', '生气鼓腮跺脚', '尴尬抠手指', '打滚-原地'], sprite: 'fail', lines: ['呜哇不许捏脸！才没有肉嘟嘟！', '戳、戳脸干嘛呀…', '哼！再戳要委屈啦！'], hearts: 2 },
       tail: { ids: ['梳理鲸鱼尾巴', '鲸鱼吐泡泡特效', '得意炫耀转圈'], sprite: 'wave', lines: ['呀！鲸鱼尾巴很敏感的啦~', '再挠尾巴要甩你一脸泡泡哦！', '顺毛中…算你手法不错~'], hearts: 2 },
       body: { ids: ['吹泡泡', '衣服标签刺痒', '惊讶下巴掉'], sprite: 'jump', lines: ['戳我干嘛呀？陪我玩会儿！', '围裙上的小鲸鱼可爱吧~', '双击我可以投喂零食哦~'], hearts: 2 },
     };

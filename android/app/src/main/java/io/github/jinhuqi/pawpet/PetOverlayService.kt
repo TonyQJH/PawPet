@@ -50,7 +50,9 @@ class PetOverlayService : Service(), SensorEventListener {
         const val NOTIF_ID = 1001
 
         const val ACTION_SYNC_PREFS = "io.github.jinhuqi.pawpet.SYNC_PREFS"
+        const val ACTION_SELECT_PET = "io.github.jinhuqi.pawpet.SELECT_PET"
         const val ACTION_PLAY_CLIP = "io.github.jinhuqi.pawpet.PLAY_CLIP"
+        const val ACTION_PLAY_SPRITE = "io.github.jinhuqi.pawpet.PLAY_SPRITE"
         const val ACTION_RANDOM_CLIP = "io.github.jinhuqi.pawpet.RANDOM_CLIP"
         const val ACTION_FEED = "io.github.jinhuqi.pawpet.FEED"
         const val ACTION_DIZZY = "io.github.jinhuqi.pawpet.DIZZY"
@@ -153,11 +155,22 @@ class PetOverlayService : Service(), SensorEventListener {
         when (intent?.action) {
             ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
             ACTION_SYNC_PREFS -> syncSizeAndPrefs()
+            ACTION_SELECT_PET -> {
+                ensureVisible()
+                stopTeaser()
+                pushCatalogAndPrefs()
+            }
             ACTION_PLAY_CLIP -> {
                 val id = intent.getStringExtra(EXTRA_CLIP_ID) ?: return START_STICKY
                 ensureVisible()
                 stopTeaser()
                 evalJS("window.petTriggerClip(${org.json.JSONObject.quote(id)})")
+            }
+            ACTION_PLAY_SPRITE -> {
+                val act = intent.getStringExtra(EXTRA_CLIP_ID) ?: return START_STICKY
+                ensureVisible()
+                stopTeaser()
+                evalJS("window.petTriggerSprite(${org.json.JSONObject.quote(act)})")
             }
             ACTION_RANDOM_CLIP -> {
                 ensureVisible()
@@ -448,10 +461,21 @@ class PetOverlayService : Service(), SensorEventListener {
     }
 
     private fun pushCatalogAndPrefs() {
-        val clips = PetPrefs.discoverClips(this)
-        val clipsJson = PetPrefs.clipsToJson(clips, assetServer.baseUrl)
-        val coverUrl = "${assetServer.baseUrl}/pets/dsh-dafeiyu/cover.webp"
-        evalJS("window.petInit($clipsJson, ${org.json.JSONObject.quote(coverUrl)}, ${prefs.toJsonString()})")
+        val pets = PetPrefs.discoverPets(this)
+        val selected = pets.firstOrNull { it.id == prefs.selectedPetId } ?: pets.first()
+        val petMeta = org.json.JSONObject().apply {
+            put("id", selected.id)
+            put("displayName", selected.displayName)
+            put("kind", selected.kind)
+            put("isPixelArt", selected.isPixelArt)
+            put("hasSnackFeeding", selected.hasSnackFeeding)
+            put("sheetUrl", if (selected.sheetRelPath.isNotEmpty()) PetPrefs.encodeUrl(assetServer.baseUrl, selected.sheetRelPath) else "")
+        }.toString()
+        val clipsJson = if (selected.kind == "webmPack") {
+            PetPrefs.clipsToJson(PetPrefs.discoverClips(this), assetServer.baseUrl)
+        } else "[]"
+        val coverUrl = PetPrefs.encodeUrl(assetServer.baseUrl, selected.previewRelPath)
+        evalJS("window.petInit($clipsJson, ${org.json.JSONObject.quote(coverUrl)}, ${prefs.toJsonString()}, $petMeta)")
     }
 
     private fun pollMusic() {

@@ -355,6 +355,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
         store.save(prefs)
         brain.hasRealWalk = loaded.hasRealWalkAnimation
         brain.plusClips = loaded.plusClips
+        petView.isPixelArt = entry.isPixelArt
         currentAction = .idle
         currentPlusID = nil
         frameIndex = 0
@@ -638,22 +639,26 @@ final class PetApp: NSObject, NSApplicationDelegate {
     private func buildMenu() -> NSMenu {
         let menu = NSMenu()
         let name = sheet?.entry.displayName ?? "未加载宠物"
+        let hasFeed = sheet?.hasSnackFeeding ?? false
+        let statSuffix = hasFeed ? "摸 \(prefs.totalPats) · 喂 \(prefs.totalFeeds)" : "摸摸 \(prefs.totalPats) 次"
         let header = NSMenuItem(
-            title: "\(name) · 第 \(prefs.companionDays) 天 · 摸 \(prefs.totalPats) · 喂 \(prefs.totalFeeds)",
+            title: "\(name) · 第 \(prefs.companionDays) 天 · \(statSuffix)",
             action: nil, keyEquivalent: ""
         )
         header.isEnabled = false
         menu.addItem(header)
 
-        let teaserTitle = brain.teaserActive ? "🛑 退出逗鱼模式" : "🎣 逗鱼玩（鼠标变小鱼干）"
+        let teaserTitle = brain.teaserActive ? "🛑 退出逗鱼模式" : "🎣 逗宠物玩（追鼠标小鱼干）"
         let teaserItem = NSMenuItem(title: teaserTitle, action: #selector(toggleTeaserMode), keyEquivalent: "")
         teaserItem.target = self
         teaserItem.state = brain.teaserActive ? .on : .off
         menu.addItem(teaserItem)
 
-        let feedItem = NSMenuItem(title: "🍰 投喂一份小零食（也可双击桌宠）", action: #selector(feedSnack), keyEquivalent: "")
-        feedItem.target = self
-        menu.addItem(feedItem)
+        if hasFeed {
+            let feedItem = NSMenuItem(title: "🍰 投喂一份小零食（也可双击桌宠）", action: #selector(feedSnack), keyEquivalent: "")
+            feedItem.target = self
+            menu.addItem(feedItem)
+        }
 
         if let win = dockedWindow {
             let undockItem = NSMenuItem(title: "⬇️ 从「\(win.ownerName)」顶栏下来", action: #selector(undockFromWindow), keyEquivalent: "")
@@ -713,7 +718,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
         }
 
         let coreSub = NSMenu()
-        let quickActions: [(String, PetAction)] = [
+        let quickActions: [(String, PetAction)] = plusCount > 0 ? [
             ("思考冒泡", .thinking),
             ("忙碌写代码", .work),
             ("吃 Token", .eatToken),
@@ -725,6 +730,13 @@ final class PetApp: NSObject, NSApplicationDelegate {
             ("举手欢呼", .jump),
             ("沙漏等待", .wait),
             ("翻笔记归档", .review),
+        ] : [
+            ("👋 元气挥手", .wave),
+            ("✨ 开心蹦跳", .jump),
+            ("😭 委屈 / 惊吓", .fail),
+            ("💭 认真思考", .review),
+            ("💻 努力干活", .work),
+            ("💤 乖乖等待", .wait),
         ]
         for (title, act) in quickActions {
             let item = NSMenuItem(title: title, action: #selector(runAction(_:)), keyEquivalent: "")

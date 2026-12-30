@@ -24,6 +24,7 @@ const CODEX_ROWS = {
 };
 
 let renderMode = 'webmPack'; // 'webmPack' | 'spritesheet' | 'pawskin'
+let isPixelArt = false;
 let spriteSheetImg = null;
 let spriteSheetURL = '';
 let spriteAction = 'idle';
@@ -169,6 +170,8 @@ function ensureSpritesheet(url) {
 
 window.pawpet.onRenderState((st) => {
   renderMode = st.petKind || 'webmPack';
+  isPixelArt = !!st.isPixelArt;
+  spriteCanvas.style.imageRendering = isPixelArt ? 'pixelated' : 'auto';
   flippedX = !!st.flippedX;
   peekEdge = st.peekEdge || null;
   isDizzy = !!st.isDizzy;
@@ -353,6 +356,7 @@ function frameLoop() {
     const cw = spriteCanvas.width, ch = spriteCanvas.height;
     const maxRows = Math.max(1, Math.floor(spriteSheetImg.height / ch));
     const row = Math.min(meta.row, maxRows - 1);
+    spriteCtx.imageSmoothingEnabled = !isPixelArt;
     spriteCtx.clearRect(0, 0, cw, ch);
     spriteCtx.drawImage(spriteSheetImg, spriteFrameIdx * cw, row * ch, cw, ch, 0, 0, cw, ch);
   }
@@ -375,8 +379,9 @@ function frameLoop() {
   const dizzyAngle = isDizzy ? Math.sin(now * 8.5) * 0.12 : 0;
   const shiftX = isDizzy ? Math.sin(now * 8.5) * 2.5 : 0;
   const hoverScale = fileHovering ? 1.07 : 1.0;
-  const sx = (flippedX ? -1 : 1) * squashX * hoverScale;
-  const sy = squashY * hoverScale;
+  const pixelBoost = (isPixelArt && renderMode === 'spritesheet') ? 1.24 : 1.0;
+  const sx = (flippedX ? -1 : 1) * squashX * hoverScale * pixelBoost;
+  const sy = squashY * hoverScale * pixelBoost;
   const rot = dragTilt + peekAngle + dizzyAngle;
   petBox.style.transform = `translateX(${shiftX.toFixed(2)}px) rotate(${rot.toFixed(4)}rad) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
 

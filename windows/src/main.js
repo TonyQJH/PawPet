@@ -446,23 +446,26 @@ function buildMenuTemplate() {
     }
   } else {
     actionSub = [
-      { label: '挥手摸头', click: () => brain.triggerSpriteAction('wave', performance.now() / 1000, '嘿嘿，摸摸头~') },
-      { label: '开心跳跃', click: () => brain.triggerSpriteAction('jump', performance.now() / 1000, '好耶！') },
-      { label: '认真工作', click: () => brain.triggerSpriteAction('work', performance.now() / 1000, '认真工作中…') },
-      { label: '翻笔记归档', click: () => brain.triggerSpriteAction('review', performance.now() / 1000, '整理笔记中~') },
-      { label: '眯眼打盹', click: () => brain.triggerSpriteAction('wait', performance.now() / 1000, '有点困了…') },
+      { label: '👋 元气挥手', click: () => brain.triggerSpriteAction('wave', performance.now() / 1000, '嘿嘿，你好呀~') },
+      { label: '✨ 开心蹦跳', click: () => brain.triggerSpriteAction('jump', performance.now() / 1000, '好耶！蹦高高！') },
+      { label: '😭 委屈 / 惊吓', click: () => brain.triggerSpriteAction('fail', performance.now() / 1000, '呜哇…吓一跳…') },
+      { label: '💭 认真思考', click: () => brain.triggerSpriteAction('review', performance.now() / 1000, '嗯…让我想想看~') },
+      { label: '💻 努力干活', click: () => brain.triggerSpriteAction('work', performance.now() / 1000, '一起加油干活！') },
+      { label: '💤 乖乖等待', click: () => brain.triggerSpriteAction('wait', performance.now() / 1000, '乖乖等你哦…') },
       { type: 'separator' },
-      { label: '试试转晕星星', click: () => brain.onDizzy(performance.now() / 1000) },
+      { label: '💫 试试转晕星星', click: () => brain.onDizzy(performance.now() / 1000) },
     ];
   }
 
   const weatherSummary = (brain.currentWeather && brain.currentWeather.summaryLabel) || (prefs.weatherCity || '自动获取中…');
   const petTitle = (activePet && activePet.displayName) || '未加载宠物';
+  const hasFeed = Boolean(activePet && activePet.hasSnackFeeding);
+  const statText = hasFeed ? `摸 ${prefs.totalPats} · 喂 ${prefs.totalFeeds}` : `摸摸 ${prefs.totalPats} 次`;
 
   return [
-    { label: `${petTitle} · 第 ${companionDays()} 天 · 摸 ${prefs.totalPats} · 喂 ${prefs.totalFeeds}`, enabled: false },
-    { label: brain.teaserActive ? '🛑 退出逗鱼模式' : '🎣 逗鱼玩（鼠标变小鱼干）', type: 'checkbox', checked: brain.teaserActive, click: toggleTeaser },
-    {
+    { label: `${petTitle} · 第 ${companionDays()} 天 · ${statText}`, enabled: false },
+    { label: brain.teaserActive ? '🛑 退出逗鱼模式' : '🎣 逗宠物玩（追鼠标小鱼干）', type: 'checkbox', checked: brain.teaserActive, click: toggleTeaser },
+    ...(hasFeed ? [{
       label: '🍰 投喂一份小零食（也可双击桌宠）',
       click: () => {
         const now = performance.now() / 1000;
@@ -474,7 +477,7 @@ function buildMenuTemplate() {
         mainWin.webContents.send('fx-event', { hearts: res.hearts, squash: true });
         rebuildTrayMenu();
       },
-    },
+    }] : []),
     dockedWindow
       ? { label: `⬇️ 从「${dockedWindow.owner}」顶栏下来`, click: undockFromWindow }
       : edgePeek
@@ -771,6 +774,7 @@ function stepLoop() {
     lastSentRenderKey = renderKey;
     mainWin.webContents.send('render-state', {
       petKind,
+      isPixelArt: Boolean(activePet && activePet.isPixelArt),
       coverURL: (activePet && activePet.coverURL) || '',
       sheetURL: (activePet && activePet.sheetURL) || '',
       pawskinSrc,

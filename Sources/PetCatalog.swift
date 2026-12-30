@@ -122,6 +122,7 @@ struct PetEntry: Equatable {
     let displayName: String
     let description: String
     let kind: Kind
+    var isPixelArt: Bool = false
 
     var isFrameSequence: Bool {
         if case .frameSequence = kind { return true }
@@ -131,6 +132,7 @@ struct PetEntry: Equatable {
     var seriesGroup: String {
         let lower = (id + " " + displayName).lowercased()
         if lower.contains("dafeiyu") || lower.contains("大肥鱼") || lower.contains("deepseek") { return "大肥鱼" }
+        if lower.contains("chiikawa") || lower.contains("hachiware") || lower.contains("吉伊") || lower.contains("小八") { return "吉伊卡哇" }
         if lower.contains("hunyuan") || lower.contains("混元") { return "混元娘" }
         if ["chatgpt", "gpt", "龙妈", "claude", "gemini", "grok", "mistral", "meta", "muse", "llama"]
             .contains(where: { lower.contains($0) }) { return "海外 AI 娘" }
@@ -185,6 +187,10 @@ final class PetSheet: @unchecked Sendable {
         if walkMovURL != nil { return true }
         if case .spritesheet = entry.kind { return true }
         return false
+    }
+
+    var hasSnackFeeding: Bool {
+        entry.isFrameSequence || !plusClips.isEmpty
     }
 
     init(entry: PetEntry, clips: [PetAction: PetClip]) {
@@ -325,6 +331,7 @@ private struct CodexPetMeta: Decodable {
     let description: String?
     let spriteVersionNumber: Int?
     let spritesheetPath: String?
+    let pixelArt: Bool?
 }
 
 private struct PawSkinFile: Decodable {
@@ -376,7 +383,7 @@ enum PetCatalog {
             scanFolder(bundled)
         }
 
-        let order = ["大肥鱼", "混元娘", "海外 AI 娘", "国产 AI 娘", "其他宠物"]
+        let order = ["大肥鱼", "吉伊卡哇", "混元娘", "海外 AI 娘", "国产 AI 娘", "其他宠物"]
         return found.sorted { a, b in
             if a.id == "dsh-dafeiyu" { return true }
             if b.id == "dsh-dafeiyu" { return false }
@@ -426,8 +433,10 @@ enum PetCatalog {
         let id = meta.id?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? dir.lastPathComponent
         let name = meta.displayName?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty ?? id
         let desc = meta.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let isPix = meta.pixelArt ?? id.lowercased().hasPrefix("pixel-")
         return PetEntry(id: id, displayName: name, description: desc,
-                        kind: .spritesheet(sheetURL, version: meta.spriteVersionNumber ?? 1))
+                        kind: .spritesheet(sheetURL, version: meta.spriteVersionNumber ?? 1),
+                        isPixelArt: isPix)
     }
 
     private static func loadPawSkinEntry(_ file: URL) -> PetEntry? {

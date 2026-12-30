@@ -72,6 +72,22 @@ jobs:
           Write-Host "Total bundled Windows WebM animations: $count"
           if ($count -lt 175) { throw "Expected >= 175 WebM animations, got $count" }
 
+          Write-Host "Downloading curated Chiikawa & Hachiware packs (OhMyChiikawa + tac0de pixel)..."
+          $packs = @(
+            @{ id="ohmy-chiikawa"; name="吉伊 · 原画风"; desc="OhMyChiikawa 平滑原画风吉伊"; px=$false; url="https://raw.githubusercontent.com/WayneYe912/OhMyChiikawa/main/codex_pet/install-ohmychiikawa-pets/assets/pets/ohmychiikawa-chiikawa/spritesheet.webp" },
+            @{ id="ohmy-hachiware"; name="小八 · 原画风"; desc="OhMyChiikawa 平滑原画风小八"; px=$false; url="https://raw.githubusercontent.com/WayneYe912/OhMyChiikawa/main/codex_pet/install-ohmychiikawa-pets/assets/pets/ohmychiikawa-hachiware/spritesheet.webp" },
+            @{ id="pixel-chiikawa"; name="吉伊 · 像素风"; desc="tac0de 精致像素风吉伊"; px=$true; url="https://raw.githubusercontent.com/tac0de/codex-chiikawa-pets/main/pets/chiikawa/spritesheet.webp" },
+            @{ id="pixel-hachiware"; name="小八 · 像素风"; desc="tac0de 精致像素风小八"; px=$true; url="https://raw.githubusercontent.com/tac0de/codex-chiikawa-pets/main/pets/hachiware/spritesheet.webp" }
+          )
+          foreach ($pk in $packs) {
+            $pdir = "windows/assets/pets/$($pk.id)"
+            New-Item -ItemType Directory -Force -Path $pdir | Out-Null
+            Invoke-WebRequest -Uri $pk.url -OutFile "$pdir/spritesheet.webp" -TimeoutSec 25
+            $meta = @{ id=$pk.id; displayName=$pk.name; description=$pk.desc; spritesheetPath="spritesheet.webp"; pixelArt=$pk.px } | ConvertTo-Json
+            [System.IO.File]::WriteAllText("$PWD/$pdir/pet.json", $meta, [System.Text.UTF8Encoding]::new($false))
+            Write-Host "  OK: $($pk.id)"
+          }
+
       - name: Install dependencies & build portable Windows x64 app
         working-directory: windows
         run: |

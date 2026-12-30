@@ -141,6 +141,19 @@ final class PetView: NSView {
         }
     }
 
+    var isPixelArt = false {
+        didSet {
+            guard isPixelArt != oldValue else { return }
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            let filter: CALayerContentsFilter = isPixelArt ? .nearest : .trilinear
+            spriteLayer.magnificationFilter = filter
+            spriteLayer.minificationFilter = filter
+            CATransaction.commit()
+            updateTransforms(angle: dragTilt, shiftX: 0)
+        }
+    }
+
     private var mouseDownScreen: CGPoint?
     private var windowStartOrigin: CGPoint?
     private var dragMoved = false
@@ -369,8 +382,9 @@ final class PetView: NSView {
         let totalAngle = angle + peekAngle
         if totalAngle != 0 { t = CATransform3DRotate(t, totalAngle, 0, 0, 1) }
         let hoverScale: CGFloat = fileHovering ? 1.07 : 1.0
-        let sx = (flippedX ? -1.0 : 1.0) * squashScaleX * hoverScale
-        let sy = squashScaleY * hoverScale
+        let pixelBoost: CGFloat = (isPixelArt && !showingVideoFrame) ? 1.24 : 1.0
+        let sx = (flippedX ? -1.0 : 1.0) * squashScaleX * hoverScale * pixelBoost
+        let sy = squashScaleY * hoverScale * pixelBoost
         if sx != 1 || sy != 1 { t = CATransform3DScale(t, sx, sy, 1) }
         spriteLayer.transform = t
         CATransaction.commit()

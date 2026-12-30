@@ -10,6 +10,7 @@ const { pathToFileURL } = require('url');
 function seriesGroup(id, displayName) {
   const lower = `${id} ${displayName}`.toLowerCase();
   if (lower.includes('dafeiyu') || lower.includes('大肥鱼') || lower.includes('deepseek')) return '大肥鱼';
+  if (lower.includes('chiikawa') || lower.includes('hachiware') || lower.includes('吉伊') || lower.includes('小八')) return '吉伊卡哇';
   if (lower.includes('hunyuan') || lower.includes('混元')) return '混元娘';
   if (['chatgpt', 'gpt', '龙妈', 'claude', 'gemini', 'grok', 'mistral', 'meta', 'muse', 'llama'].some(k => lower.includes(k))) return '海外 AI 娘';
   if (['qwen', '千问', 'kimi', 'doubao', '豆包', 'glm', '智谱', 'ernie', '文心', 'minimax', 'mimo'].some(k => lower.includes(k))) return '国产 AI 娘';
@@ -67,6 +68,8 @@ function loadDSHPack(dir) {
     coverURL,
     clips,
     hasRealWalk: clips.some(c => c.id === '走路'),
+    hasSnackFeeding: true,
+    isPixelArt: false,
   };
 }
 
@@ -89,6 +92,8 @@ function loadCodexSpritesheet(dir) {
       coverURL: '',
       clips: [],
       hasRealWalk: true,
+      hasSnackFeeding: false,
+      isPixelArt: Boolean(meta.pixelArt || id.toLowerCase().startsWith('pixel-')),
     };
   } catch (_) {
     return null;
@@ -140,7 +145,7 @@ function discoverPets(roots) {
     }
   }
 
-  const order = ['大肥鱼', '混元娘', '海外 AI 娘', '国产 AI 娘', '其他宠物'];
+  const order = ['大肥鱼', '吉伊卡哇', '混元娘', '海外 AI 娘', '国产 AI 娘', '其他宠物'];
   return found.sort((a, b) => {
     if (a.id === 'dsh-dafeiyu') return -1;
     if (b.id === 'dsh-dafeiyu') return 1;

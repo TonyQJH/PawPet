@@ -1,6 +1,6 @@
 # PawPet 🐟🐾
 
-一款轻量、丝滑的原生跨平台桌面 & 手机悬浮电子宠物（内置「大肥鱼」全套 **183 个原版高清动作**，覆盖 **macOS / Windows / Android** 三端！）。
+一款轻量、丝滑的原生跨平台桌面 & 手机悬浮电子宠物（内置 **「大肥鱼」全套 183 个原版高清动作** + 精选 **「吉伊 & 小八」双画风**（`OhMyChiikawa` 原画风 + `tac0de` 复古像素风），覆盖 **macOS / Windows / Android** 三端！）。
 
 > **平台进度**：
 > - **macOS 版**：正式可用（Apple Silicon & Intel 通用，已实机完整验证）
@@ -86,6 +86,9 @@ PawPet 能这么可爱，全靠开源社区各位创作者的无私分享，在�
 - **角色立绘原作**：[`lokicorvus/crosspet`](https://github.com/lokicorvus/crosspet)
 - **原版 16 套 24fps 高清核心动画**：[`PC2005-cloud/dsh-pet`](https://github.com/PC2005-cloud/dsh-pet) & [`QCYTSN/dsh-dafeiyu`](https://github.com/QCYTSN/dsh-dafeiyu)
 - **167 套 `dsh1` 原版高清扩展动作包**：[`hunmer/aboutme-pets`](https://github.com/hunmer/aboutme-pets) & [`shenliuyu18/dafeiyu-pet-assets`](https://github.com/shenliuyu18/dafeiyu-pet-assets)（`CC BY-NC-SA 4.0`）
+- **吉伊 & 小八 · 原画风精灵图**：[`WayneYe912/OhMyChiikawa`](https://github.com/WayneYe912/OhMyChiikawa)（MIT）
+- **吉伊 & 小八 · 像素风精灵图**：[`tac0de/codex-chiikawa-pets`](https://github.com/tac0de/codex-chiikawa-pets)（MIT）
+  （以上《Chiikawa》角色原著版权均归 **Nagano / ナガノ** 所有，仅限个人非商业粉丝交流使用）
 - **Codex Q 版 AI 娘宠物格式参考**：[`savanna0425/llm-pet`](https://github.com/savanna0425/llm-pet)
 
 再次强调：**请尊重原作者版权，严禁将本项目及任何内嵌素材用于任何商业用途！**

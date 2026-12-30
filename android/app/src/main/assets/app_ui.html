@@ -3,397 +3,461 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>PawPet · 大肥鱼的深海小屋</title>
+<title>PawPet · 萌宠小屋</title>
 <style>
+  /* ============ 5 PET-MATCHED DYNAMIC THEMES ============ */
   :root {
-    --bg-top: #E9F2FF;
-    --bg-mid: #F6F1FF;
-    --bg-bot: #FFF3F8;
+    --page-bg: linear-gradient(168deg, #E9F2FF 0%, #F6F1FF 52%, #FFF3F8 100%);
+    --hero-bg: linear-gradient(145deg, #D8ECFF 0%, #ECE4FF 56%, #FFE3F1 100%);
+    --hero-border: 2px solid rgba(255,255,255,0.95);
+    --hero-shadow: 0 12px 28px rgba(84,114,214,0.16);
+    --card-bg: rgba(255,255,255,0.88);
+    --card-border: 1.5px solid rgba(186,203,255,0.62);
+    --card-shadow: 0 6px 18px rgba(80,102,178,0.07);
+    --radius-lg: 24px;
+    --radius-md: 15px;
+    --radius-pill: 99px;
     --ink: #252B48;
     --sub: #6C7699;
-    --blue: #4E7CFF;
-    --pink: #FF6EA8;
-    --violet: #8D6BFF;
-    --mint: #2CC896;
-    --card: rgba(255, 255, 255, 0.88);
-    --border: rgba(186, 203, 255, 0.58);
+    --accent: #4E7CFF;
+    --accent2: #FF6EA8;
+    --cta-bg: linear-gradient(95deg, #4F7DFF 0%, #866BFF 52%, #FF6FA9 100%);
+    --cta-shadow: 0 8px 20px rgba(96,118,255,0.34);
+    --pill-active-bg: linear-gradient(95deg, #5280FF, #8A6BFF);
+    --sw-on-bg: linear-gradient(90deg, #5582FF, #FF6FA9);
+    --font-main: -apple-system, BlinkMacSystemFont, "PingFang SC", "MiSans", sans-serif;
+    --top-bar-bg: rgba(255,255,255,0.82);
+    --avatar-bg: radial-gradient(circle at 50% 62%, #FFFFFF, rgba(226,238,255,0.72));
+    --deco: "✦  ˚  ✧  ⋆";
   }
+
+  /* Theme 2: 吉伊 · 原画风 (草莓奶白手绘绘本风) */
+  body[data-theme="ohmy-chiikawa"] {
+    --page-bg: linear-gradient(170deg, #FFF7F4 0%, #FFEBF2 54%, #FFF9EB 100%);
+    --hero-bg: linear-gradient(145deg, #FFFFFF 0%, #FFE4EE 60%, #FFF2D8 100%);
+    --hero-border: 2.5px solid #5B4039;
+    --hero-shadow: 0 6px 0 #F4C3D4;
+    --card-bg: #FFFDFB;
+    --card-border: 2px solid #5B4039;
+    --card-shadow: 0 4px 0 #F3D1DC;
+    --radius-lg: 26px;
+    --radius-md: 16px;
+    --ink: #4A332D;
+    --sub: #8E6E66;
+    --accent: #F06292;
+    --accent2: #FF9A76;
+    --cta-bg: linear-gradient(95deg, #FF7CA8 0%, #FF96B8 100%);
+    --cta-shadow: 0 5px 0 #C84D79;
+    --pill-active-bg: #FF7CA8;
+    --sw-on-bg: #FF7CA8;
+    --top-bar-bg: #FFFDFB;
+    --avatar-bg: #FFF5F8;
+    --deco: "🍓  ✿  ♡  ✿";
+  }
+
+  /* Theme 3: 小八 · 原画风 (晴空蓝猫手绘绘本风) */
+  body[data-theme="ohmy-hachiware"] {
+    --page-bg: linear-gradient(170deg, #EAF6FF 0%, #F7FBFF 55%, #FFFDF4 100%);
+    --hero-bg: linear-gradient(145deg, #D5EEFF 0%, #F4FAFF 58%, #FFF7DC 100%);
+    --hero-border: 2.5px solid #384664;
+    --hero-shadow: 0 6px 0 #AED8FA;
+    --card-bg: #FFFFFF;
+    --card-border: 2px solid #384664;
+    --card-shadow: 0 4px 0 #C3E1FA;
+    --radius-lg: 26px;
+    --radius-md: 16px;
+    --ink: #2C3957;
+    --sub: #64779B;
+    --accent: #3B95E6;
+    --accent2: #60B6FF;
+    --cta-bg: linear-gradient(95deg, #439DF0 0%, #6BB8FF 100%);
+    --cta-shadow: 0 5px 0 #266DB3;
+    --pill-active-bg: #439DF0;
+    --sw-on-bg: #439DF0;
+    --top-bar-bg: #FFFFFF;
+    --avatar-bg: #F0F8FF;
+    --deco: "📷  🐾  ☁  ✦";
+  }
+
+  /* Theme 4: 吉伊 · 像素风 (草莓拓麻歌子 8-Bit 掌机像素风!) */
+  body[data-theme="pixel-chiikawa"] {
+    --page-bg: radial-gradient(#F2C6DA 1.5px, #FFF1F7 1.5px);
+    --hero-bg: #FFE2EE;
+    --hero-border: 3px solid #3B2335;
+    --hero-shadow: 5px 5px 0 #D995B5;
+    --card-bg: #FFF9FC;
+    --card-border: 3px solid #3B2335;
+    --card-shadow: 4px 4px 0 #E3A7C3;
+    --radius-lg: 6px;
+    --radius-md: 4px;
+    --radius-pill: 4px;
+    --ink: #3B2335;
+    --sub: #825874;
+    --accent: #E9528F;
+    --accent2: #FF8BB8;
+    --cta-bg: #EE5A95;
+    --cta-shadow: 4px 4px 0 #3B2335;
+    --pill-active-bg: #EE5A95;
+    --sw-on-bg: #EE5A95;
+    --font-main: ui-monospace, "SF Mono", "Cascadia Mono", "PingFang SC", monospace;
+    --top-bar-bg: #FFF9FC;
+    --avatar-bg: #DDF0D8;
+    --deco: "■ □ ♥ ★";
+  }
+
+  /* Theme 5: 小八 · 像素风 (晴空蓝 GameBoy 8-Bit 掌机像素风!) */
+  body[data-theme="pixel-hachiware"] {
+    --page-bg: radial-gradient(#B4D9F7 1.5px, #EBF7FF 1.5px);
+    --hero-bg: #D4EEFF;
+    --hero-border: 3px solid #1E3250;
+    --hero-shadow: 5px 5px 0 #7EB9EB;
+    --card-bg: #F7FCFF;
+    --card-border: 3px solid #1E3250;
+    --card-shadow: 4px 4px 0 #95C8F2;
+    --radius-lg: 6px;
+    --radius-md: 4px;
+    --radius-pill: 4px;
+    --ink: #1E3250;
+    --sub: #4F6E94;
+    --accent: #2D86DF;
+    --accent2: #5EB1FF;
+    --cta-bg: #2D86DF;
+    --cta-shadow: 4px 4px 0 #1E3250;
+    --pill-active-bg: #2D86DF;
+    --sw-on-bg: #2D86DF;
+    --font-main: ui-monospace, "SF Mono", "Cascadia Mono", "PingFang SC", monospace;
+    --top-bar-bg: #F7FCFF;
+    --avatar-bg: #DFF4DF;
+    --deco: "■ □ ♪ ★";
+  }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; min-height: 100%;
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans", "MiSans", sans-serif;
+    font-family: var(--font-main);
     color: var(--ink);
-    background: linear-gradient(168deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+    background: var(--page-bg);
+    background-size: 16px 16px;
     background-attachment: fixed;
     overflow-x: hidden;
+    transition: background 0.22s ease;
   }
-
-  /* Dreamy floating ocean bubbles in backdrop */
-  .bg-orb {
-    position: fixed; border-radius: 50%; pointer-events: none; z-index: 0;
-    filter: blur(2px);
-  }
-  .orb1 { width: 190px; height: 190px; top: -40px; right: -40px; background: radial-gradient(circle, rgba(114,174,255,0.28), transparent 70%); }
-  .orb2 { width: 160px; height: 160px; top: 220px; left: -50px; background: radial-gradient(circle, rgba(255,148,198,0.24), transparent 70%); }
-  .orb3 { width: 220px; height: 220px; bottom: 40px; right: -60px; background: radial-gradient(circle, rgba(154,132,255,0.22), transparent 70%); }
+  body[data-theme="dafeiyu"],
+  body[data-theme="ohmy-chiikawa"],
+  body[data-theme="ohmy-hachiware"] { background-size: cover; }
 
   .wrap {
     position: relative; z-index: 1;
     max-width: 480px; margin: 0 auto;
-    padding: 14px 14px 40px;
+    padding: 10px 14px 42px;
   }
 
-  /* Hero Anime Stage Card */
+  /* ============ TOP CHARACTER SWITCHER BAR ============ */
+  .top-switcher {
+    position: sticky; top: 0; z-index: 40;
+    margin: 0 -14px 12px; padding: 8px 14px 9px;
+    background: var(--top-bar-bg);
+    backdrop-filter: blur(12px);
+    border-bottom: var(--card-border);
+    display: flex; gap: 7px; overflow-x: auto;
+  }
+  .top-switcher::-webkit-scrollbar { display: none; }
+  .pet-tab {
+    flex: 0 0 auto;
+    padding: 7px 12px;
+    border-radius: var(--radius-pill);
+    border: var(--card-border);
+    background: var(--card-bg);
+    color: var(--ink);
+    font-size: 12.5px; font-weight: 800;
+    white-space: nowrap; cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .pet-tab:active { transform: scale(0.95); }
+  .pet-tab.active {
+    background: var(--pill-active-bg);
+    color: #fff;
+    border-color: var(--ink);
+    box-shadow: 0 3px 0 rgba(0,0,0,0.16);
+  }
+
+  /* ============ HERO STAGE ============ */
   .hero {
     position: relative; overflow: hidden;
-    border-radius: 26px;
-    background: linear-gradient(145deg, #D8ECFF 0%, #ECE4FF 56%, #FFE3F1 100%);
-    border: 2px solid rgba(255, 255, 255, 0.92);
-    box-shadow: 0 12px 30px rgba(84, 114, 214, 0.16);
+    border-radius: var(--radius-lg);
+    background: var(--hero-bg);
+    border: var(--hero-border);
+    box-shadow: var(--hero-shadow);
     padding: 16px 16px 18px;
     margin-bottom: 14px;
   }
   .hero::before {
-    content: "✦   ˚   ✧   ⋆";
+    content: var(--deco);
     position: absolute; top: 10px; right: 16px;
-    color: rgba(102, 134, 240, 0.45); font-size: 13px; letter-spacing: 3px;
+    color: var(--accent); opacity: 0.55; font-size: 13px; letter-spacing: 3px;
   }
-  .hero-top {
-    display: flex; align-items: center; gap: 12px;
-  }
+  .hero-top { display: flex; align-items: center; gap: 13px; }
   .avatar-wrap {
     position: relative; width: 112px; height: 112px; flex-shrink: 0;
-    border-radius: 24px;
-    background: radial-gradient(circle at 50% 62%, rgba(255,255,255,0.95), rgba(226,238,255,0.65));
-    border: 2px solid #fff;
-    box-shadow: 0 6px 18px rgba(78, 124, 255, 0.18);
+    border-radius: var(--radius-lg);
+    background: var(--avatar-bg);
+    border: var(--hero-border);
     display: flex; align-items: center; justify-content: center;
-    animation: floaty 3.2s ease-in-out infinite;
+    cursor: pointer;
   }
-  @keyframes floaty {
-    0%, 100% { transform: translateY(0px); }
-    50% { transform: translateY(-5px); }
+  body[data-theme^="pixel-"] .avatar-wrap {
+    box-shadow: inset 3px 3px 0 rgba(0,0,0,0.12), inset -2px -2px 0 rgba(255,255,255,0.65);
   }
-  .avatar-wrap img {
-    width: 104px; height: 104px; object-fit: contain;
+  .avatar-wrap img, .avatar-wrap canvas {
+    width: 100px; height: 100px; object-fit: contain;
   }
   .lv-tag {
-    position: absolute; bottom: -7px; left: 50%; transform: translateX(-50%);
-    background: linear-gradient(90deg, #FF74AD, #FF94C2);
-    color: #fff; font-size: 10.5px; font-weight: 700;
-    padding: 2px 9px; border-radius: 99px; white-space: nowrap;
-    border: 1.5px solid #fff; box-shadow: 0 2px 8px rgba(255,110,168,0.35);
+    position: absolute; bottom: -8px; left: 50%; transform: translateX(-50%);
+    background: var(--accent2); color: #fff; font-size: 10px; font-weight: 800;
+    padding: 2px 9px; border-radius: var(--radius-pill); white-space: nowrap;
+    border: 2px solid var(--card-bg);
   }
   .hero-info { flex: 1; min-width: 0; }
   .hero-badge {
     display: inline-flex; align-items: center; gap: 5px;
-    font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 99px;
-    background: rgba(255,255,255,0.84); color: #4169E8;
+    font-size: 11px; font-weight: 800; padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background: var(--card-bg); color: var(--accent);
+    border: 1px solid rgba(0,0,0,0.08);
     margin-bottom: 6px;
   }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: #A0AEC0; }
+  .dot { width: 7px; height: 7px; border-radius: var(--radius-pill); background: #A0AEC0; }
   .dot.on { background: #2CC896; box-shadow: 0 0 8px #2CC896; }
-  .hero-title {
-    font-size: 20px; font-weight: 800; margin: 0 0 5px;
-    color: #1F2544; letter-spacing: 0.3px;
-  }
+  .hero-title { font-size: 19px; font-weight: 900; margin: 0 0 5px; color: var(--ink); }
   .speech {
-    position: relative;
-    background: rgba(255, 255, 255, 0.92);
-    border-radius: 13px; padding: 7px 11px;
-    font-size: 12px; color: #4A5478; line-height: 1.4;
-    border: 1px solid rgba(190, 206, 255, 0.7);
+    background: var(--card-bg);
+    border-radius: var(--radius-md); padding: 7px 11px;
+    font-size: 12px; color: var(--ink); line-height: 1.4;
+    border: var(--card-border);
   }
 
   .stats-row {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
-    margin: 15px 0 14px;
+    display: grid; gap: 8px; margin: 15px 0 14px;
+    grid-template-columns: repeat(3, 1fr);
   }
+  .stats-row.two-col { grid-template-columns: repeat(2, 1fr); }
   .stat-pill {
-    background: rgba(255, 255, 255, 0.78);
-    border: 1.5px solid rgba(255, 255, 255, 0.95);
-    border-radius: 15px; padding: 8px 6px; text-align: center;
+    background: var(--card-bg);
+    border: var(--card-border);
+    border-radius: var(--radius-md); padding: 8px 6px; text-align: center;
   }
-  .stat-num { font-size: 17px; font-weight: 800; color: #3A5FEA; }
-  .stat-num.pink { color: #F05294; }
-  .stat-num.violet { color: #7C5CFA; }
+  .stat-num { font-size: 17px; font-weight: 900; color: var(--accent); }
+  .stat-num.pink { color: var(--accent2); }
   .stat-lbl { font-size: 10.5px; color: var(--sub); margin-top: 2px; }
 
   .cta-btn {
-    width: 100%; border: none; border-radius: 18px;
-    padding: 14px 16px; font-size: 15.5px; font-weight: 800; color: #fff;
-    background: linear-gradient(95deg, #4F7DFF 0%, #866BFF 52%, #FF6FA9 100%);
-    box-shadow: 0 8px 20px rgba(96, 118, 255, 0.34);
-    cursor: pointer; transition: transform 0.12s;
-    letter-spacing: 0.4px;
+    width: 100%; border: var(--hero-border); border-radius: var(--radius-md);
+    padding: 13px 16px; font-size: 15px; font-weight: 900; color: #fff;
+    background: var(--cta-bg); box-shadow: var(--cta-shadow);
+    cursor: pointer; letter-spacing: 0.4px; font-family: inherit;
   }
-  .cta-btn:active { transform: scale(0.97); }
-  .cta-btn.stop {
-    background: linear-gradient(95deg, #7B86A8 0%, #5B6686 100%);
-    box-shadow: 0 6px 14px rgba(91, 102, 134, 0.25);
-  }
+  .cta-btn:active { transform: translateY(2px); }
+  .cta-btn.stop { background: #6B7696; box-shadow: 0 4px 0 #454E6B; }
 
-  /* Glass Anime Cards */
+  /* ============ CARDS ============ */
   .card {
-    background: var(--card);
-    backdrop-filter: blur(12px);
-    border: 1.5px solid var(--border);
-    border-radius: 22px;
-    padding: 15px 15px 13px;
+    background: var(--card-bg);
+    border: var(--card-border);
+    border-radius: var(--radius-lg);
+    padding: 14px 15px 13px;
     margin-bottom: 13px;
-    box-shadow: 0 6px 18px rgba(80, 102, 178, 0.07);
+    box-shadow: var(--card-shadow);
   }
-  .card-hd {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 11px;
-  }
-  .card-title {
-    font-size: 14.5px; font-weight: 800; color: #2D3766;
-    display: flex; align-items: center; gap: 6px;
-  }
+  .card-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 11px; }
+  .card-title { font-size: 14.5px; font-weight: 800; color: var(--ink); }
   .card-sub { font-size: 11px; color: var(--sub); }
 
-  /* Permission RPG Quest Rows */
+  /* Permission rows */
   .quest {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 9px 11px; border-radius: 14px;
-    background: #F6F9FF; border: 1px solid #E3ECFF;
+    padding: 9px 11px; border-radius: var(--radius-md);
+    background: rgba(120,140,210,0.06); border: var(--card-border);
     margin-bottom: 8px;
   }
   .quest:last-child { margin-bottom: 0; }
-  .quest-txt { font-size: 13px; font-weight: 600; color: #2C355B; }
+  .quest-txt { font-size: 13px; font-weight: 700; color: var(--ink); }
   .quest-sub { font-size: 11px; color: var(--sub); margin-top: 1px; }
   .qbtn {
-    border: none; border-radius: 99px; padding: 6px 12px;
-    font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
-    background: linear-gradient(90deg, #5684FF, #846BFF); color: #fff;
+    border: none; border-radius: var(--radius-pill); padding: 6px 12px;
+    font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    background: var(--pill-active-bg); color: #fff; font-family: inherit;
   }
-  .qbtn.done { background: #E4FBF2; color: #169C71; }
+  .qbtn.done { background: #E3FAF0; color: #169C71; border: 1px solid #9AE6C7; }
 
-  /* Cute Toy Grid */
-  .toy-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px;
-  }
+  /* Toy Grid */
+  .toy-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 9px; }
   .toy {
-    border: 1.5px solid #E4ECFF; border-radius: 16px;
-    padding: 12px 10px; text-align: left; cursor: pointer;
-    background: linear-gradient(155deg, #FFFFFF 0%, #F4F8FF 100%);
-    transition: transform 0.1s;
+    border: var(--card-border); border-radius: var(--radius-md);
+    padding: 11px 10px; text-align: left; cursor: pointer;
+    background: var(--card-bg); font-family: inherit;
     display: flex; align-items: center; gap: 9px;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.06);
   }
-  .toy:active { transform: scale(0.96); }
-  .toy.pink { background: linear-gradient(155deg, #FFF 0%, #FFF2F8 100%); border-color: #FFD7E9; }
-  .toy.violet { background: linear-gradient(155deg, #FFF 0%, #F5F1FF 100%); border-color: #E2D8FF; }
-  .toy.gold { background: linear-gradient(155deg, #FFF 0%, #FFF9EC 100%); border-color: #FFE7B8; }
-  .toy.wide { grid-column: span 2; justify-content: center; text-align: center; background: linear-gradient(95deg, #EEF4FF, #F8EEFF, #FFF0F7); border-color: #D9D8FF; }
-  .toy-ic { font-size: 22px; line-height: 1; }
-  .toy-name { font-size: 13px; font-weight: 700; color: #283155; }
+  .toy:active { transform: translateY(2px); }
+  .toy.wide { grid-column: span 2; justify-content: center; text-align: center; background: var(--hero-bg); }
+  .toy-ic { font-size: 20px; line-height: 1; }
+  .toy-name { font-size: 13px; font-weight: 800; color: var(--ink); }
   .toy-hint { font-size: 10.5px; color: var(--sub); margin-top: 2px; }
 
-  /* Segmented pills */
-  .pill-row { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 12px; }
+  /* Pills */
+  .pill-row { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 10px; }
   .pill {
     flex: 1; min-width: 64px; text-align: center;
-    padding: 8px 6px; border-radius: 13px;
-    font-size: 12.5px; font-weight: 700; color: #566085;
-    background: #F3F6FF; border: 1.5px solid #E2EAFF; cursor: pointer;
+    padding: 8px 6px; border-radius: var(--radius-md);
+    font-size: 12.5px; font-weight: 800; color: var(--sub);
+    background: rgba(120,140,210,0.08); border: var(--card-border); cursor: pointer;
   }
-  .pill.active {
-    background: linear-gradient(95deg, #5280FF, #8A6BFF);
-    color: #fff; border-color: transparent;
-    box-shadow: 0 4px 10px rgba(92, 120, 255, 0.28);
-  }
+  .pill.active { background: var(--pill-active-bg); color: #fff; border-color: var(--ink); }
 
-  /* Switches */
+  /* Switches (automatically rectangular for pixel themes!) */
   .sw-row {
     display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 9px 2px; border-bottom: 1px dashed rgba(196, 208, 244, 0.55);
+    padding: 9px 2px; border-bottom: 1px dashed rgba(120,130,170,0.28);
   }
   .sw-row:last-child { border-bottom: none; }
-  .sw-lbl { font-size: 13.5px; font-weight: 600; color: #2A3256; }
+  .sw-lbl { font-size: 13px; font-weight: 700; color: var(--ink); }
   .sw-sub { font-size: 11px; color: var(--sub); margin-top: 1px; }
-  .switch {
-    position: relative; width: 46px; height: 26px; flex-shrink: 0;
-  }
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
   .switch input { opacity: 0; width: 0; height: 0; }
   .slider {
-    position: absolute; inset: 0; border-radius: 99px; cursor: pointer;
-    background: #D6DEEE; transition: 0.2s;
+    position: absolute; inset: 0; border-radius: var(--radius-pill); cursor: pointer;
+    background: #D6DEEE; border: 1.5px solid rgba(0,0,0,0.12); transition: 0.2s;
   }
   .slider::before {
-    content: ""; position: absolute; width: 20px; height: 20px; left: 3px; top: 3px;
-    border-radius: 50%; background: #fff; transition: 0.2s;
-    box-shadow: 0 2px 5px rgba(0,0,0,0.16);
+    content: ""; position: absolute; width: 19px; height: 19px; left: 2px; top: 2px;
+    border-radius: var(--radius-pill); background: #fff; transition: 0.2s;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.18);
   }
-  .switch input:checked + .slider {
-    background: linear-gradient(90deg, #5582FF, #FF6FA9);
-  }
+  .switch input:checked + .slider { background: var(--sw-on-bg); }
   .switch input:checked + .slider::before { transform: translateX(20px); }
 
-  /* Weather city input */
-  .city-box {
-    display: flex; gap: 8px; margin: 8px 0 6px;
-  }
+  .city-box { display: flex; gap: 8px; margin: 8px 0 6px; }
   .city-box input {
-    flex: 1; border: 1.5px solid #DCE5FF; border-radius: 12px;
-    padding: 8px 11px; font-size: 13px; color: var(--ink); background: #FAFBFF; outline: none;
+    flex: 1; border: var(--card-border); border-radius: var(--radius-md);
+    padding: 8px 10px; font-size: 13px; color: var(--ink); background: #fff; outline: none; font-family: inherit;
   }
-  .city-box input:focus { border-color: var(--blue); }
   .city-box button {
-    border: none; border-radius: 12px; padding: 0 14px;
-    background: var(--blue); color: #fff; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    border: none; border-radius: var(--radius-md); padding: 0 14px;
+    background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 800; cursor: pointer; font-family: inherit;
   }
-  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
   .chip {
-    padding: 4px 10px; border-radius: 99px; font-size: 11.5px; font-weight: 600;
-    background: #F1F5FF; color: #4A63B8; border: 1px solid #DDE7FF; cursor: pointer;
+    padding: 4px 10px; border-radius: var(--radius-pill); font-size: 11.5px; font-weight: 700;
+    background: rgba(120,140,210,0.1); color: var(--ink); border: 1px solid rgba(0,0,0,0.08); cursor: pointer;
   }
-  .chip.active { background: #4E7CFF; color: #fff; border-color: #4E7CFF; }
+  .chip.active { background: var(--accent); color: #fff; }
 
-  .credits {
-    font-size: 11.5px; color: var(--sub); line-height: 1.65;
-  }
+  .credits { font-size: 11.5px; color: var(--sub); line-height: 1.65; }
   .nc-box {
-    margin: 8px 0; padding: 9px 11px; border-radius: 12px;
-    background: #FFF2F5; border: 1px solid #FFD0DE; color: #B4234E; font-size: 11.5px; font-weight: 600;
+    margin: 8px 0; padding: 9px 11px; border-radius: var(--radius-md);
+    background: #FFF2F5; border: 1.5px solid #F6B3C6; color: #B4234E; font-size: 11.5px; font-weight: 700;
   }
 
-  /* 183 Action Library Bottom Modal */
+  /* 183 Action Library Modal */
   #modal {
     position: fixed; inset: 0; z-index: 99;
-    background: rgba(24, 30, 62, 0.45); backdrop-filter: blur(4px);
+    background: rgba(24,30,62,0.45); backdrop-filter: blur(4px);
     display: none; align-items: flex-end; justify-content: center;
   }
   #modal.open { display: flex; }
   .sheet {
     width: 100%; max-width: 480px; height: 78vh;
-    background: linear-gradient(180deg, #F6F9FF 0%, #FFF7FB 100%);
-    border-radius: 26px 26px 0 0; padding: 16px 14px 20px;
+    background: var(--card-bg); border-top: var(--hero-border);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0; padding: 16px 14px 20px;
     display: flex; flex-direction: column;
-    box-shadow: 0 -10px 30px rgba(32, 42, 92, 0.22);
   }
-  .sheet-hd {
-    display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
-  }
-  .sheet-title { font-size: 16px; font-weight: 800; color: #242E5C; }
+  .sheet-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .sheet-title { font-size: 16px; font-weight: 900; color: var(--ink); }
   .close-btn {
-    border: none; width: 30px; height: 30px; border-radius: 50%;
-    background: #E8EEFF; color: #4A5A94; font-size: 15px; font-weight: 800; cursor: pointer;
+    border: var(--card-border); width: 32px; height: 32px; border-radius: var(--radius-pill);
+    background: var(--hero-bg); color: var(--ink); font-size: 15px; font-weight: 900; cursor: pointer;
   }
   #search {
-    width: 100%; padding: 9px 13px; border-radius: 14px;
-    border: 1.5px solid #D9E4FF; background: #fff; font-size: 13px; outline: none;
-    margin-bottom: 10px;
+    width: 100%; padding: 9px 13px; border-radius: var(--radius-md);
+    border: var(--card-border); background: #fff; font-size: 13px; outline: none; margin-bottom: 10px; font-family: inherit;
   }
-  .cat-bar {
-    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; flex-shrink: 0;
-  }
+  .cat-bar { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; flex-shrink: 0; }
   .cat-bar::-webkit-scrollbar { display: none; }
   .cat-pill {
-    padding: 5px 11px; border-radius: 99px; font-size: 12px; font-weight: 700;
-    background: #fff; color: #566392; border: 1px solid #DDE6FF;
-    white-space: nowrap; cursor: pointer;
+    padding: 5px 11px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 800;
+    background: #fff; color: var(--sub); border: var(--card-border); white-space: nowrap; cursor: pointer;
   }
-  .cat-pill.active { background: linear-gradient(90deg, #5280FF, #FF6FA9); color: #fff; border-color: transparent; }
-  .clip-grid {
-    flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr);
-    gap: 8px; align-content: start; padding-top: 4px;
-  }
+  .cat-pill.active { background: var(--pill-active-bg); color: #fff; border-color: var(--ink); }
+  .clip-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; align-content: start; padding-top: 4px; }
   .clip-btn {
-    background: #fff; border: 1.5px solid #E5ECFF; border-radius: 13px;
-    padding: 10px 9px; font-size: 12.5px; font-weight: 600; color: #2E375E;
-    text-align: center; cursor: pointer;
+    background: #fff; border: var(--card-border); border-radius: var(--radius-md);
+    padding: 10px 9px; font-size: 12.5px; font-weight: 700; color: var(--ink); text-align: center; cursor: pointer; font-family: inherit;
   }
-  .clip-btn:active { background: #EEF3FF; transform: scale(0.97); }
 </style>
 </head>
-<body>
-<div class="bg-orb orb1"></div>
-<div class="bg-orb orb2"></div>
-<div class="bg-orb orb3"></div>
-
+<body data-theme="dafeiyu">
 <div class="wrap">
-  <!-- Anime Hero Card -->
+  <!-- TOP PET SWITCHER BAR: tap to morph the ENTIRE app UI + live floating pet! -->
+  <div class="top-switcher" id="topSwitcher"></div>
+
+  <!-- HERO STAGE -->
   <div class="hero">
     <div class="hero-top">
-      <div class="avatar-wrap" onclick="playSparkleGreeting()">
-        <img id="heroImg" src="pets/dsh-dafeiyu/cover.webp" alt="大肥鱼">
-        <div class="lv-tag" id="lvTag">Lv.1 萌新鱼友</div>
+      <div class="avatar-wrap" onclick="tapHero()">
+        <img id="heroImg" src="pets/dsh-dafeiyu/cover.webp" alt="">
+        <canvas id="heroCanvas" style="display:none;"></canvas>
+        <div class="lv-tag" id="lvTag">Lv.1 萌新伙伴</div>
       </div>
       <div class="hero-info">
         <div class="hero-badge"><span class="dot" id="runDot"></span><span id="runTxt">在小屋休息中</span></div>
-        <h1 class="hero-title">大肥鱼的深海小屋</h1>
+        <h1 class="hero-title" id="heroTitle">大肥鱼的深海小屋</h1>
         <div class="speech" id="heroSpeech">主人来啦~ 点下方按钮召唤我到手机桌面上陪你摸鱼吧！</div>
       </div>
     </div>
 
-    <div class="stats-row">
-      <div class="stat-pill"><div class="stat-num" id="stDays">1</div><div class="stat-lbl">陪伴天数</div></div>
-      <div class="stat-pill"><div class="stat-num pink" id="stPats">0</div><div class="stat-lbl">摸摸次数 ♥</div></div>
-      <div class="stat-pill"><div class="stat-num violet" id="stFeeds">0</div><div class="stat-lbl">投喂零食 🧋</div></div>
+    <div class="stats-row" id="statsRow">
+      <div class="stat-pill"><div class="stat-num" id="stDays">1</div><div class="stat-lbl" id="lblDays">陪伴天数</div></div>
+      <div class="stat-pill"><div class="stat-num pink" id="stPats">0</div><div class="stat-lbl" id="lblPats">摸摸次数 ♥</div></div>
+      <div class="stat-pill" id="feedStatBox"><div class="stat-num" id="stFeeds">0</div><div class="stat-lbl">投喂零食 🧋</div></div>
     </div>
 
     <button class="cta-btn" id="ctaBtn" onclick="toggleService()">✨ 召唤大肥鱼到桌面 ✨</button>
   </div>
 
-  <!-- RPG Quest Permissions -->
+  <!-- INTERACTIVE TOYS (Dynamically tailored per pet — NO fake feeding for Chiikawa/Hachiware!) -->
   <div class="card">
     <div class="card-hd">
-      <div class="card-title">🎀 出门前的小准备</div>
-      <div class="card-sub">只需点一次</div>
+      <div class="card-title" id="toyTitle">🎮 互动小玩具</div>
+      <div class="card-sub" id="clipCountLbl">内置 183 动作</div>
     </div>
+    <div class="toy-grid" id="toyGrid"></div>
+  </div>
+
+  <!-- PERMISSIONS -->
+  <div class="card">
+    <div class="card-hd"><div class="card-title">🎀 出门前的小准备</div><div class="card-sub">只需点一次</div></div>
     <div class="quest">
-      <div><div class="quest-txt">悬浮窗权限（必选）</div><div class="quest-sub">让大肥鱼可以浮在微信与所有 App 上方</div></div>
+      <div><div class="quest-txt">悬浮窗权限（必选）</div><div class="quest-sub">让萌宠浮在微信与所有 App 上方</div></div>
       <button class="qbtn" id="qOverlay" onclick="AndroidApp.requestOverlay()">去解锁 →</button>
     </div>
     <div class="quest">
-      <div><div class="quest-txt">通知栏保活权限</div><div class="quest-sub">防止国产手机锁屏后把大肥鱼清掉</div></div>
+      <div><div class="quest-txt">通知栏保活权限</div><div class="quest-sub">防止国产手机锁屏后清后台</div></div>
       <button class="qbtn" id="qNotif" onclick="AndroidApp.requestNotif()">去解锁 →</button>
     </div>
     <div class="quest">
-      <div><div class="quest-txt">电池白名单（推荐）</div><div class="quest-sub">小米 / 华为 / OPPO / vivo 强烈建议开启</div></div>
+      <div><div class="quest-txt">电池白名单（推荐）</div><div class="quest-sub">小米 / 华为 / OPPO / vivo 建议开启</div></div>
       <button class="qbtn" onclick="AndroidApp.requestBattery()">去设置 →</button>
     </div>
   </div>
 
-  <!-- Cute Interactive Toys -->
-  <div class="card">
-    <div class="card-hd">
-      <div class="card-title">🎮 互动小玩具</div>
-      <div class="card-sub" id="clipCountLbl">内置 183 动作</div>
-    </div>
-    <div class="toy-grid">
-      <button class="toy gold" onclick="AndroidApp.toggleTeaser()">
-        <span class="toy-ic">🎣</span>
-        <div><div class="toy-name">逗鱼小鱼干</div><div class="toy-hint">拖着满屏追你跑</div></div>
-      </button>
-      <button class="toy pink" onclick="AndroidApp.feedSnack()">
-        <span class="toy-ic">🧋</span>
-        <div><div class="toy-name">投喂小零食</div><div class="toy-hint">双击桌宠也可以</div></div>
-      </button>
-      <button class="toy violet" onclick="AndroidApp.randomClip()">
-        <span class="toy-ic">🎲</span>
-        <div><div class="toy-name">随机演一幕</div><div class="toy-hint">183 个惊喜随机抽</div></div>
-      </button>
-      <button class="toy" onclick="AndroidApp.triggerDizzy()">
-        <span class="toy-ic">💫</span>
-        <div><div class="toy-name">转晕小星星</div><div class="toy-hint">摇一摇手机也能晕</div></div>
-      </button>
-      <button class="toy wide" onclick="openLibrary()">
-        <span class="toy-ic">🎭</span>
-        <div><div class="toy-name">打开 183 动作图鉴（按分类点播 / 搜索）</div><div class="toy-hint">吃喝 · 才艺表演 · 情绪反应 · 运动 · 换装造型</div></div>
-      </button>
-    </div>
-  </div>
-
-  <!-- Appearance & Mode -->
+  <!-- APPEARANCE & MODE -->
   <div class="card">
     <div class="card-hd"><div class="card-title">✨ 体型与行动模式</div></div>
     <div class="pill-row">
       <div class="pill" id="mWander" onclick="setMode('wander')">🐾 自由散步 (2D)</div>
       <div class="pill" id="mStay" onclick="setMode('stay')">🛋 原地陪伴</div>
     </div>
-    <div class="pill-row" style="margin-bottom: 2px;">
+    <div class="pill-row" style="margin-bottom:2px;">
       <div class="pill" id="sz_small" onclick="setSize('small')">小</div>
       <div class="pill" id="sz_medium" onclick="setSize('medium')">中 · 推荐</div>
       <div class="pill" id="sz_large" onclick="setSize('large')">大</div>
@@ -401,35 +465,35 @@
     </div>
   </div>
 
-  <!-- Smart Companionship Switches -->
+  <!-- SMART COMPANIONSHIP -->
   <div class="card">
     <div class="card-hd"><div class="card-title">🌙 智能陪伴开关</div></div>
     <div class="sw-row">
-      <div><div class="sw-lbl">🕰 生物钟作息 &amp; 电量彩蛋</div><div class="sw-sub">7 时段生活日常 · 充电放礼花 · 低电量喊饿</div></div>
+      <div><div class="sw-lbl">🕰 生物钟作息 &amp; 电量彩蛋</div><div class="sw-sub">7 时段生活日常 · 充电/低电量互动</div></div>
       <label class="switch"><input type="checkbox" id="swBio" onchange="saveBool('bioClock', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="sw-row">
-      <div><div class="sw-lbl">🔔 整点 &amp; 半点报时</div><div class="sw-sub">每逢 :00 和 :30 摇铃铛 / 敲木鱼提醒</div></div>
+      <div><div class="sw-lbl">🔔 整点 &amp; 半点报时</div><div class="sw-sub">每逢 :00 和 :30 定时报时提醒</div></div>
       <label class="switch"><input type="checkbox" id="swChime" onchange="saveBool('chime', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="sw-row">
-      <div><div class="sw-lbl">🎵 听歌自动蹦迪 / 演奏</div><div class="sw-sub">16 套乐舞轮播 + 彩色音符（通话自动静音）</div></div>
+      <div><div class="sw-lbl">🎵 听歌自动蹦迪 / 摇摆</div><div class="sw-sub">放歌飘彩色音符（通话自动静音）</div></div>
       <label class="switch"><input type="checkbox" id="swMusic" onchange="saveBool('music', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="sw-row">
-      <div><div class="sw-lbl">👀 靠边探头偷看</div><div class="sw-sub">拖到手机屏幕左右边缘半隐藏，点一下蹦出来</div></div>
+      <div><div class="sw-lbl">👀 靠边探头偷看</div><div class="sw-sub">拖到屏幕左右边缘半隐藏，点一下蹦出来</div></div>
       <label class="switch"><input type="checkbox" id="swEdge" onchange="saveBool('edgePeek', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="sw-row">
-      <div><div class="sw-lbl">📱 摇一摇手机转晕</div><div class="sw-sub">晃动手机让大肥鱼头顶冒旋转小星星</div></div>
+      <div><div class="sw-lbl">📱 摇一摇手机转晕</div><div class="sw-sub">晃动手机头顶冒旋转小星星</div></div>
       <label class="switch"><input type="checkbox" id="swShake" onchange="saveBool('shakeDizzy', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="sw-row">
-      <div><div class="sw-lbl">💬 显示台词气泡</div><div class="sw-sub">互动、报时和彩蛋时弹出可爱小台词</div></div>
+      <div><div class="sw-lbl">💬 显示台词气泡</div><div class="sw-sub">互动和报时弹出专属台词</div></div>
       <label class="switch"><input type="checkbox" id="swBubble" onchange="saveBool('bubbles', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="sw-row" style="border-bottom:none;">
-      <div><div class="sw-lbl">🌦 实时本地天气联动</div><div class="sw-sub">下雨/下雪/大风/大晴天自动演对应动作</div></div>
+      <div><div class="sw-lbl">🌦 实时本地天气联动</div><div class="sw-sub">下雨/下雪/大风/晴天同步提醒</div></div>
       <label class="switch"><input type="checkbox" id="swWeather" onchange="saveBool('weather', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="city-box">
@@ -439,16 +503,16 @@
     <div class="chips" id="cityChips"></div>
   </div>
 
-  <!-- Credits -->
+  <!-- CREDITS -->
   <div class="card credits">
     <div class="card-hd" style="margin-bottom:6px;"><div class="card-title">💌 关于 PawPet &amp; 致谢原作者</div></div>
-    <div class="nc-box">⚠️ 严禁任何形式商业化 · 本项目及内嵌角色立绘、动画素材遵循 CC BY-NC-SA 4.0 协议，仅供个人免费使用与学习交流！</div>
-    <div>🧪 当前为 Android Beta 测试版（不保障所有机型完美运行，欢迎 GitHub Issues 反馈）。</div>
-    <div style="margin-top:4px;">🙏 衷心感谢原作者：<b>lokicorvus/crosspet</b>、<b>PC2005-cloud/dsh-pet</b>、<b>QCYTSN/dsh-dafeiyu</b>、<b>hunmer/aboutme-pets</b>、<b>shenliuyu18/dafeiyu-pet-assets</b>。</div>
+    <div class="nc-box">⚠️ 严禁任何形式商业化 · 本项目与所有内嵌素材遵循 CC BY-NC-SA 4.0，仅供个人免费非商业使用！</div>
+    <div>🧪 Android Beta 测试版（暂不保障所有机型完美运行，欢迎 GitHub Issues 反馈）。</div>
+    <div style="margin-top:4px;">🙏 致谢原作者：<b>lokicorvus/crosspet</b>、<b>PC2005-cloud/dsh-pet</b>、<b>hunmer/aboutme-pets</b>、<b>shenliuyu18/dafeiyu-pet-assets</b>、<b>WayneYe912/OhMyChiikawa</b>、<b>tac0de/codex-chiikawa-pets</b>（《Chiikawa》角色原著版权归 <b>Nagano / ナガノ</b> 所有）。</div>
   </div>
 </div>
 
-<!-- 183 Action Library Modal -->
+<!-- 183 Action Library Modal (for 大肥鱼) -->
 <div id="modal" onclick="if(event.target===this) closeLibrary()">
   <div class="sheet">
     <div class="sheet-hd">
@@ -464,54 +528,197 @@
 <script>
 'use strict';
 
-let state = {};
-let allClips = [];
-let selectedCat = '全部';
-const PRESET_CITIES = ['', '深圳', '北京', '上海', '广州', '杭州', '成都'];
-const GREETINGS = [
-  '主人来啦~ 点下方按钮召唤我到手机桌面上陪你摸鱼吧！',
-  '嘿嘿，长按桌面上的我可以随时回来换动作哦~',
-  '偷偷告诉你，把我拖到屏幕最边边会缩进去偷看你玩手机！',
-  '摇一摇手机看看会发生什么…（先说好别摇太狠！）',
-];
+const THEMES = {
+  'dsh-dafeiyu': {
+    theme: 'dafeiyu', statusColor: '#E9F2FF',
+    title: '大肥鱼的深海小屋', ctaOn: '✨ 召唤大肥鱼到桌面 ✨', ctaOff: '💤 让大肥鱼先回小屋',
+    speechIdle: '主人来啦~ 点下方按钮召唤我到手机桌面上陪你摸鱼吧！',
+    speechRun: '我已经跳到桌面上啦！183 个高清动作随时待命~',
+    taps: ['嘿嘿，双击桌面上的我还能投喂奶茶和蛋糕哦~', '长按桌面上的我随时回到小屋换装换动作！', '偷偷告诉你，摇一摇手机会把我摇晕冒星星~'],
+    toyTitle: '🎮 互动小玩具',
+  },
+  'ohmy-chiikawa': {
+    theme: 'ohmy-chiikawa', statusColor: '#FFF7F4',
+    title: '吉伊的草莓小窝 🍓', ctaOn: '🍓 召唤吉伊到桌面', ctaOff: '💤 让吉伊回小窝休息',
+    speechIdle: '哇…哇啊！点下面按钮带吉伊一起去手机桌面玩吧~',
+    speechRun: '吉伊已经在桌面上啦！摸摸小圆耳会很开心哦~',
+    taps: ['哇啊…别捏吉伊的脸啦~', '呜呜，今天也要鼓起勇气一起加油！', '拖到屏幕边边会缩进去偷偷看你哦~'],
+    toyTitle: '🍓 吉伊的专属动作',
+  },
+  'ohmy-hachiware': {
+    theme: 'ohmy-hachiware', statusColor: '#EAF6FF',
+    title: '小八的晴空小屋 📷', ctaOn: '🐱 召唤小八到桌面', ctaOff: '💤 让小八先回小屋',
+    speechIdle: '竟然要带小八一起去桌面吗？！太好了呢！',
+    speechRun: '小八已经出发啦！晚上要不要一起吃郎拉面？',
+    taps: ['好耶！被摸头了好开心呢！', '小八会一直在手机屏幕上给你打气哦！', '双击小八看我开心蹦高高！'],
+    toyTitle: '📷 小八的专属动作',
+  },
+  'pixel-chiikawa': {
+    theme: 'pixel-chiikawa', statusColor: '#FFF1F7',
+    title: 'PIXEL CHIIKAWA 👾', ctaOn: '[ ▶ START · 召唤像素吉伊 ]', ctaOff: '[ ■ STOP · 收回掌机 ]',
+    speechIdle: 'READY! 按下 START 把 8-Bit 像素吉伊放进桌面吧！',
+    speechRun: 'RUNNING! 双击蹦高高，戳脸会委屈低头哦~',
+    taps: ['>> PAT +1 ♥ 哇啊好开心！', '>> 像素电子宠物模式启动中…', '>> 摇一摇手机触发晕眩彩蛋！'],
+    toyTitle: '👾 8-BIT 动作指令',
+  },
+  'pixel-hachiware': {
+    theme: 'pixel-hachiware', statusColor: '#EBF7FF',
+    title: 'PIXEL HACHIWARE 🕹', ctaOn: '[ ▶ START · 召唤像素小八 ]', ctaOff: '[ ■ STOP · 收回掌机 ]',
+    speechIdle: 'READY! 按下 START 召唤 8-Bit 像素小八陪你摸鱼！',
+    speechRun: 'RUNNING! 戳脸看小八委屈折蓝耳朵超可爱~',
+    taps: ['>> PAT +1 ♥ 太好了呢！', '>> 像素小八全速奔跑就绪！', '>> 摇一摇手机试试看？'],
+    toyTitle: '🕹 8-BIT 动作指令',
+  },
+};
 
-function playSparkleGreeting() {
-  document.getElementById('heroSpeech').textContent = GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+const PRESET_CITIES = ['', '深圳', '北京', '上海', '广州', '杭州', '成都'];
+let state = {}, allPets = [], allClips = [], selectedCat = '全部';
+
+// Live animated hero canvas for spritesheet pets (Chiikawa & Hachiware!)
+const heroImg = document.getElementById('heroImg');
+const heroCanvas = document.getElementById('heroCanvas');
+const heroCtx = heroCanvas.getContext('2d');
+let heroSheetImg = null, heroSheetSrc = '', heroRow = 0, heroFrames = 6, heroIdx = 0, heroTick = 0, heroPixel = false, heroWaveUntil = 0;
+
+function loadHeroSprite(src, isPix) {
+  heroPixel = isPix;
+  heroCanvas.style.imageRendering = isPix ? 'pixelated' : 'auto';
+  if (heroSheetSrc === src && heroSheetImg) return;
+  heroSheetSrc = src; heroSheetImg = null;
+  const img = new Image();
+  img.onload = () => {
+    heroSheetImg = img;
+    const cw = Math.floor(img.width / 8), ch = Math.floor((208 * cw) / 192);
+    heroCanvas.width = cw; heroCanvas.height = ch;
+  };
+  img.src = src;
 }
 
-function levelLabel(pats, feeds) {
+function heroLoop(ts) {
+  if (heroSheetImg && heroCanvas.style.display !== 'none') {
+    const now = ts / 1000;
+    const waving = now < heroWaveUntil;
+    heroRow = waving ? 3 : 0; heroFrames = waving ? 4 : 6;
+    if (now - heroTick > (waving ? 0.14 : 0.18)) {
+      heroTick = now;
+      heroIdx = (heroIdx + 1) % heroFrames;
+      const cw = heroCanvas.width, ch = heroCanvas.height;
+      heroCtx.imageSmoothingEnabled = !heroPixel;
+      heroCtx.clearRect(0, 0, cw, ch);
+      heroCtx.drawImage(heroSheetImg, heroIdx * cw, heroRow * ch, cw, ch, 0, 0, cw, ch);
+    }
+  }
+  requestAnimationFrame(heroLoop);
+}
+requestAnimationFrame(heroLoop);
+
+function tapHero() {
+  const cfg = THEMES[state.selectedPetId] || THEMES['dsh-dafeiyu'];
+  document.getElementById('heroSpeech').textContent = cfg.taps[Math.floor(Math.random() * cfg.taps.length)];
+  heroWaveUntil = performance.now() / 1000 + 2.2;
+}
+
+function levelLabel(pats, feeds, isPix) {
   const score = (pats || 0) + (feeds || 0) * 3;
-  if (score >= 200) return 'Lv.5 灵魂鱼友 ♥';
+  if (isPix) return score >= 80 ? 'LV.5 MAX♥' : score >= 30 ? 'LV.3 BUDDY' : 'LV.1 NEW';
+  if (score >= 200) return 'Lv.5 灵魂伙伴 ♥';
   if (score >= 80) return 'Lv.4 贴贴挚友';
   if (score >= 30) return 'Lv.3 亲密搭子';
-  if (score >= 10) return 'Lv.2 熟络鱼友';
-  return 'Lv.1 萌新鱼友';
+  if (score >= 10) return 'Lv.2 熟络伙伴';
+  return 'Lv.1 萌新伙伴';
+}
+
+function renderToys(pet) {
+  const grid = document.getElementById('toyGrid');
+  const isPix = Boolean(pet && pet.isPixelArt);
+  const hasFeed = Boolean(pet && pet.hasSnackFeeding);
+  const isHachi = pet && pet.id.includes('hachiware');
+
+  if (hasFeed) {
+    // 大肥鱼 full 183-action + snack feeding toys!
+    grid.innerHTML = `
+      <button class="toy" onclick="AndroidApp.toggleTeaser()"><span class="toy-ic">🎣</span><div><div class="toy-name">逗鱼小鱼干</div><div class="toy-hint">拖着满屏追你跑</div></div></button>
+      <button class="toy" onclick="AndroidApp.feedSnack()"><span class="toy-ic">🧋</span><div><div class="toy-name">投喂小零食</div><div class="toy-hint">双击桌宠也可以</div></div></button>
+      <button class="toy" onclick="AndroidApp.randomClip()"><span class="toy-ic">🎲</span><div><div class="toy-name">随机演一幕</div><div class="toy-hint">183 个惊喜随机抽</div></div></button>
+      <button class="toy" onclick="AndroidApp.triggerDizzy()"><span class="toy-ic">💫</span><div><div class="toy-name">转晕小星星</div><div class="toy-hint">摇一摇手机也能晕</div></div></button>
+      <button class="toy wide" onclick="openLibrary()"><span class="toy-ic">🎭</span><div><div class="toy-name">打开 183 动作图鉴（按分类 / 搜索）</div><div class="toy-hint">吃喝 · 才艺表演 · 情绪反应 · 运动 · 换装</div></div></button>
+    `;
+  } else {
+    // Tailored for 吉伊 & 小八: NO fake snack-feeding! Real sprite actions!
+    const failTitle = isPix ? (isHachi ? '委屈折蓝耳' : '委屈低头') : '惊吓冒叹号!';
+    const tag = (t) => isPix ? `[ ${t} ]` : t;
+    grid.innerHTML = `
+      <button class="toy" onclick="AndroidApp.toggleTeaser()"><span class="toy-ic">🎣</span><div><div class="toy-name">${tag('追小鱼干')}</div><div class="toy-hint">拖着满屏跑起来</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('wave')"><span class="toy-ic">👋</span><div><div class="toy-name">${tag('元气挥手')}</div><div class="toy-hint">打个招呼贴贴</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('jump')"><span class="toy-ic">✨</span><div><div class="toy-name">${tag('开心蹦跳')}</div><div class="toy-hint">双击桌宠也能跳</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('fail')"><span class="toy-ic">${isPix ? '😭' : '❗'}</span><div><div class="toy-name">${tag(failTitle)}</div><div class="toy-hint">超可爱名场面</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('review')"><span class="toy-ic">💭</span><div><div class="toy-name">${tag('认真思考')}</div><div class="toy-hint">鼓起勇气想办法</div></div></button>
+      <button class="toy" onclick="AndroidApp.triggerDizzy()"><span class="toy-ic">💫</span><div><div class="toy-name">${tag('转晕星星')}</div><div class="toy-hint">摇一摇手机也能晕</div></div></button>
+    `;
+  }
 }
 
 function renderState(s) {
   state = s || {};
+  if (!allPets.length && window.AndroidApp) {
+    try { allPets = JSON.parse(AndroidApp.getPetsJson()); } catch (_) { allPets = []; }
+  }
+  const curId = s.selectedPetId || 'dsh-dafeiyu';
+  const pet = allPets.find(p => p.id === curId) || allPets[0] || { id: 'dsh-dafeiyu', kind: 'webmPack', hasSnackFeeding: true, isPixelArt: false };
+  const cfg = THEMES[pet.id] || THEMES['dsh-dafeiyu'];
+
+  // Apply per-pet dynamic theme + native Android status bar color!
+  document.body.dataset.theme = cfg.theme;
+  if (window.AndroidApp && AndroidApp.setStatusBarColor) AndroidApp.setStatusBarColor(cfg.statusColor);
+
+  // Top switcher bar
+  document.getElementById('topSwitcher').innerHTML = allPets.map(p =>
+    `<button class="pet-tab ${p.id === pet.id ? 'active' : ''}" onclick="choosePet('${p.id}')">${p.shortName}</button>`
+  ).join('');
+
+  // Hero portrait (live animated canvas for Chiikawa/Hachiware, HD cover for 大肥鱼!)
+  if (pet.kind === 'spritesheet') {
+    heroImg.style.display = 'none';
+    heroCanvas.style.display = 'block';
+    loadHeroSprite(pet.sheet, pet.isPixelArt);
+  } else {
+    heroCanvas.style.display = 'none';
+    heroImg.style.display = 'block';
+    heroImg.src = pet.preview || 'pets/dsh-dafeiyu/cover.webp';
+  }
+
+  document.getElementById('heroTitle').textContent = cfg.title;
+  document.getElementById('toyTitle').textContent = cfg.toyTitle;
   document.getElementById('runDot').className = 'dot' + (s.running ? ' on' : '');
-  document.getElementById('runTxt').textContent = s.running ? '正在桌面陪伴中 🐟' : '在小屋休息中';
+  document.getElementById('runTxt').textContent = s.running ? (pet.isPixelArt ? 'ONLINE · 运行中' : '正在桌面陪伴中 🐾') : (pet.isPixelArt ? 'STANDBY · 待命中' : '在小屋休息中');
   document.getElementById('stDays').textContent = s.days || 1;
   document.getElementById('stPats').textContent = s.pats || 0;
   document.getElementById('stFeeds').textContent = s.feeds || 0;
-  document.getElementById('lvTag').textContent = levelLabel(s.pats, s.feeds);
-  document.getElementById('clipCountLbl').textContent = `内置 ${s.clipCount || 183} 动作`;
+  document.getElementById('lvTag').textContent = levelLabel(s.pats, s.feeds, pet.isPixelArt);
+
+  // Capability-aware stats: hide 投喂零食 counter for Chiikawa & Hachiware!
+  const feedBox = document.getElementById('feedStatBox');
+  const statsRow = document.getElementById('statsRow');
+  if (pet.hasSnackFeeding) {
+    feedBox.style.display = 'block';
+    statsRow.className = 'stats-row';
+    document.getElementById('clipCountLbl').textContent = `内置 ${s.clipCount || 183} 动作`;
+  } else {
+    feedBox.style.display = 'none';
+    statsRow.className = 'stats-row two-col';
+    document.getElementById('clipCountLbl').textContent = pet.isPixelArt ? '8-BIT · 9 套精灵动作' : '原画风 · 9 套连续帧';
+  }
 
   const cta = document.getElementById('ctaBtn');
-  if (s.running) {
-    cta.textContent = '💤 让大肥鱼先回小屋';
-    cta.className = 'cta-btn stop';
-    document.getElementById('heroSpeech').textContent = '我已经跳到手机桌面上啦！现在切回微信或桌面就能看到我~';
-  } else {
-    cta.textContent = '✨ 召唤大肥鱼到桌面 ✨';
-    cta.className = 'cta-btn';
-  }
+  cta.textContent = s.running ? cfg.ctaOff : cfg.ctaOn;
+  cta.className = 'cta-btn' + (s.running ? ' stop' : '');
+  document.getElementById('heroSpeech').textContent = s.running ? cfg.speechRun : cfg.speechIdle;
+
+  renderToys(pet);
 
   const qo = document.getElementById('qOverlay');
   qo.textContent = s.hasOverlay ? '✨ 已解锁' : '去解锁 →';
   qo.className = 'qbtn' + (s.hasOverlay ? ' done' : '');
-
   const qn = document.getElementById('qNotif');
   qn.textContent = s.hasNotif ? '✨ 已解锁' : '去解锁 →';
   qn.className = 'qbtn' + (s.hasNotif ? ' done' : '');
@@ -532,8 +739,7 @@ function renderState(s) {
 
   const city = s.weatherCity || '';
   document.getElementById('cityInput').value = city;
-  const chipWrap = document.getElementById('cityChips');
-  chipWrap.innerHTML = PRESET_CITIES.map(c =>
+  document.getElementById('cityChips').innerHTML = PRESET_CITIES.map(c =>
     `<span class="chip ${c === city ? 'active' : ''}" onclick="applyCity('${c}')">${c || '自动定位'}</span>`
   ).join('');
 }
@@ -543,6 +749,7 @@ window.refreshAppState = () => {
   try { renderState(JSON.parse(AndroidApp.getStateJson())); } catch (_) {}
 };
 
+function choosePet(id) { if (window.AndroidApp) AndroidApp.selectPet(id); }
 function toggleService() { if (window.AndroidApp) AndroidApp.toggleService(); }
 function setMode(m) { if (window.AndroidApp) { AndroidApp.setMode(m); refreshAppState(); } }
 function setSize(sz) { if (window.AndroidApp) { AndroidApp.setSize(sz); refreshAppState(); } }
@@ -562,10 +769,7 @@ function openLibrary() {
   document.getElementById('modal').classList.add('open');
 }
 function closeLibrary() { document.getElementById('modal').classList.remove('open'); }
-function selectCat(c) {
-  selectedCat = c;
-  openLibrary();
-}
+function selectCat(c) { selectedCat = c; openLibrary(); }
 function renderClipGrid() {
   const q = (document.getElementById('search').value || '').trim().toLowerCase();
   const list = allClips.filter(c => c.id !== '走路' && (selectedCat === '全部' || c.category === selectedCat) && (!q || c.id.toLowerCase().includes(q)));
@@ -573,10 +777,7 @@ function renderClipGrid() {
     `<button class="clip-btn" onclick="playFromLib(${JSON.stringify(c.id).replace(/"/g, '&quot;')})">${c.id}</button>`
   ).join('') || '<div style="grid-column:span 2;text-align:center;color:#8892b0;padding:24px;">没找到匹配的动作~</div>';
 }
-function playFromLib(id) {
-  if (window.AndroidApp) AndroidApp.playClip(id);
-  closeLibrary();
-}
+function playFromLib(id) { if (window.AndroidApp) AndroidApp.playClip(id); closeLibrary(); }
 
 refreshAppState();
 </script>
