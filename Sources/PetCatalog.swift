@@ -133,6 +133,7 @@ struct PetEntry: Equatable {
         let lower = (id + " " + displayName).lowercased()
         if lower.contains("dafeiyu") || lower.contains("大肥鱼") || lower.contains("deepseek") { return "大肥鱼" }
         if lower.contains("chiikawa") || lower.contains("hachiware") || lower.contains("吉伊") || lower.contains("小八") { return "吉伊卡哇" }
+        if lower.contains("phrolova") || lower.contains("nuonuo") || lower.contains("弗洛洛") || lower.contains("糯糯") { return "鸣潮" }
         if lower.contains("hunyuan") || lower.contains("混元") { return "混元娘" }
         if ["chatgpt", "gpt", "龙妈", "claude", "gemini", "grok", "mistral", "meta", "muse", "llama"]
             .contains(where: { lower.contains($0) }) { return "海外 AI 娘" }
@@ -383,7 +384,7 @@ enum PetCatalog {
             scanFolder(bundled)
         }
 
-        let order = ["大肥鱼", "吉伊卡哇", "混元娘", "海外 AI 娘", "国产 AI 娘", "其他宠物"]
+        let order = ["大肥鱼", "吉伊卡哇", "鸣潮", "混元娘", "海外 AI 娘", "国产 AI 娘", "其他宠物"]
         return found.sorted { a, b in
             if a.id == "dsh-dafeiyu" { return true }
             if b.id == "dsh-dafeiyu" { return false }

@@ -131,6 +131,8 @@ class PetPrefs(context: Context) {
             Triple("ohmy-hachiware", "小八 · 原画风", "小八·原画"),
             Triple("pixel-chiikawa", "吉伊 · 像素风", "吉伊·像素"),
             Triple("pixel-hachiware", "小八 · 像素风", "小八·像素"),
+            Triple("phrolova-nuonuo", "弗洛洛 · 糯糯 Q版", "糯糯"),
+            Triple("phrolova-violin", "弗洛洛 · 原设小提琴", "弗洛洛"),
         )
 
         fun discoverPets(context: Context): List<PetInfo> {
@@ -156,13 +158,17 @@ class PetPrefs(context: Context) {
                     "ohmy-chiikawa" -> "🍓 "
                     "ohmy-hachiware" -> "🐱 "
                     "pixel-chiikawa" -> "👾 "
-                    else -> "🕹 "
+                    "pixel-hachiware" -> "🕹 "
+                    "phrolova-nuonuo" -> "🎀 "
+                    "phrolova-violin" -> "🎻 "
+                    else -> "🐾 "
                 }
+                val group = if (dir.startsWith("phrolova")) "鸣潮" else "吉伊卡哇"
                 out.add(PetInfo(
                     id = dir,
                     displayName = fullName,
                     shortName = icon + shortName,
-                    group = "吉伊卡哇",
+                    group = group,
                     kind = "spritesheet",
                     isPixelArt = isPix,
                     hasSnackFeeding = false,

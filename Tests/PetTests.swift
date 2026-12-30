@@ -73,7 +73,22 @@ enum PetTests {
                 precondition(codexSheet.frameCount(for: act) == act.maxCodexFrames)
             }
         }
-        print("PASS: catalog (\(entries.count) pets), 16 core + 167 plus clips, all BioClock/Music/Snack/Touch clip IDs verified")
+        for pid in ["phrolova-nuonuo", "phrolova-violin"] {
+            if let entry = entries.first(where: { $0.id == pid }),
+               let sheet = PetCatalog.loadSheet(for: entry) {
+                precondition(entry.seriesGroup == "鸣潮", "Expected 鸣潮 group for \(pid)")
+                precondition(sheet.hasRealWalkAnimation && !sheet.hasSnackFeeding)
+                for act in PetAction.allCases where act.codexRow != nil {
+                    precondition(sheet.frameCount(for: act) == act.maxCodexFrames, "Bad frame count for \(pid).\(act)")
+                }
+            }
+        }
+        var violinBrain = PetBrain(now: 0)
+        violinBrain.hasRealWalk = true
+        violinBrain.onMusicStateChanged(playing: true, appName: "Spotify", petID: "phrolova-violin", now: 10)
+        let vTick = violinBrain.tick(now: 10.1, petID: "phrolova-violin", period: .afternoon)
+        precondition(vTick.action == .review && vTick.isGrooving && vTick.bubble?.contains("小提琴") == true)
+        print("PASS: catalog (\(entries.count) pets), 16 core + 167 plus clips, Phrolova dual-pack & violin music check verified")
     }
 
     static func testSpinDetector() {

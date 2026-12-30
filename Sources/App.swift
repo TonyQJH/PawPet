@@ -160,7 +160,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
             guard let self else { return }
             let now = ProcessInfo.processInfo.systemUptime
             self.spin.reset()
-            self.brain.onDragEnd(now: now)
+            self.brain.onDragEnd(now: now, petID: self.prefs.selectedPetID)
 
             if cancelled {
                 self.clampToNearestScreen()
@@ -725,26 +725,50 @@ final class PetApp: NSObject, NSApplicationDelegate {
         }
 
         let coreSub = NSMenu()
-        let quickActions: [(String, PetAction)] = plusCount > 0 ? [
-            ("思考冒泡", .thinking),
-            ("忙碌写代码", .work),
-            ("吃 Token", .eatToken),
-            ("吹泡泡", .bubbles),
-            ("雀跃庆祝", .celebrate),
-            ("伸大懒腰", .stretch),
-            ("揉眼打哈欠", .yawn),
-            ("摸摸头", .wave),
-            ("举手欢呼", .jump),
-            ("沙漏等待", .wait),
-            ("翻笔记归档", .review),
-        ] : [
-            ("👋 元气挥手", .wave),
-            ("✨ 开心蹦跳", .jump),
-            ("😭 委屈 / 惊吓", .fail),
-            ("💭 认真思考", .review),
-            ("💻 努力干活", .work),
-            ("💤 乖乖等待", .wait),
-        ]
+        let selectedID = prefs.selectedPetID.lowercased()
+        let quickActions: [(String, PetAction)]
+        if plusCount > 0 {
+            quickActions = [
+                ("思考冒泡", .thinking),
+                ("忙碌写代码", .work),
+                ("吃 Token", .eatToken),
+                ("吹泡泡", .bubbles),
+                ("雀跃庆祝", .celebrate),
+                ("伸大懒腰", .stretch),
+                ("揉眼打哈欠", .yawn),
+                ("摸摸头", .wave),
+                ("举手欢呼", .jump),
+                ("沙漏等待", .wait),
+                ("翻笔记归档", .review),
+            ]
+        } else if selectedID.contains("phrolova-violin") {
+            quickActions = [
+                ("🎻 拉小提琴演奏", .review),
+                ("👋 优雅挥手", .wave),
+                ("✨ 轻盈跃动", .jump),
+                ("🌺 彼岸花指挥", .work),
+                ("💧 落泪委屈", .fail),
+                ("🥀 静默守候", .wait),
+            ]
+        } else if selectedID.contains("phrolova") || selectedID.contains("nuonuo") {
+            quickActions = [
+                ("💻 抱电脑敲代码", .work),
+                ("👋 开心打招呼", .wave),
+                ("😳 害羞脸红", .jump),
+                ("😭 捂嘴哭哭", .fail),
+                ("🔍 认真检查思考", .review),
+                ("🎀 安静等待", .wait),
+            ]
+        } else {
+            quickActions = [
+                ("👋 元气挥手", .wave),
+                ("✨ 开心蹦跳", .jump),
+                ("😭 委屈 / 惊吓", .fail),
+                ("💭 认真思考", .review),
+                ("💻 努力干活", .work),
+                ("💤 乖乖等待", .wait),
+            ]
+        }
         for (title, act) in quickActions {
             let item = NSMenuItem(title: title, action: #selector(runAction(_:)), keyEquivalent: "")
             item.target = self

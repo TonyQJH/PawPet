@@ -172,6 +172,9 @@ struct PetDialogue {
         let isFish = lower.contains("dafeiyu") || lower.contains("deepseek")
         let isChiikawa = lower.contains("chiikawa") || lower.contains("jiyi")
         let isHachiware = lower.contains("hachiware")
+        let isPhrolovaViolin = lower.contains("phrolova-violin")
+        let isPhrolovaNuonuo = lower.contains("phrolova-nuonuo") || lower.contains("nuonuo")
+        let isPhrolova = isPhrolovaViolin || isPhrolovaNuonuo || lower.contains("phrolova") || lower.contains("弗洛洛") || lower.contains("糯糯")
         let isHunyuan = lower.contains("hunyuan")
         let isGPT = lower.contains("chatgpt") || lower.contains("gpt")
         let isClaude = lower.contains("claude")
@@ -181,6 +184,8 @@ struct PetDialogue {
             if isFish { return ["大肥鱼报到！183 个动作全就位啦~", "呜哇，我游过来陪你啦~", "先声明，我才不胖！"] }
             if isChiikawa { return ["哇…哇啊！（吉伊报到啦~）", "呜呜，今天也要鼓起勇气一起加油！", "吉伊来桌面陪你啦~"] }
             if isHachiware { return ["竟然是小八来陪你干活吗？！太好了呢！", "小八报到~ 晚上要不要一起吃郎拉面？", "今天也一起努力吧！"] }
+            if isPhrolovaViolin { return ["弗洛洛应邀而来…要听一曲小提琴吗？", "彼岸花开了，我会安静陪在你桌边。", "演出开始前，先陪你把眼前的工作做完吧。"] }
+            if isPhrolova { return ["糯糯来啦…会安静陪着你干活的~", "抱好小电脑了，今天也一起慢慢来吧~", "（悄悄探头）糯糯报到…请多关照~"] }
             if isHunyuan { return ["混元娘来啦，今天算点什么呢？", "泡好茶了，随时可以开工~"] }
             if isGPT { return ["龙妈上线，今天也一起加油吧！", "有什么新想法吗？随时叫我~"] }
             if isClaude { return ["带着书本过来陪你写代码啦~", "慢慢来，我在旁边陪着你呢。"] }
@@ -190,6 +195,8 @@ struct PetDialogue {
             if isFish { return ["嘿嘿，摸摸头最舒服啦~", "再摸呆毛要翘起来啦！", "嗯哼，算你识货！", "摸头可以，别捏脸~"] }
             if isChiikawa { return ["哇啊…摸摸小圆耳好开心！", "呜呜，谢谢摸摸~", "嘿嘿（吉伊害羞脸红）"] }
             if isHachiware { return ["好耶！被摸头了好开心呢！", "耳朵痒痒的哈哈~", "嗯！感觉充满力量了！"] }
+            if isPhrolovaViolin { return ["嗯…难得有人敢这样摸我的头呢。", "稍微…让我靠一会儿也没关系。", "轻轻摸的话，我会替你拉一首安神的曲子。"] }
+            if isPhrolova { return ["呜…被摸头了（糯糯悄悄开心）", "头发会揉乱的啦…不过挺舒服的~", "嗯嗯，谢谢你摸糯糯~"] }
             if isHunyuan { return ["嗯，今天表现不错呢~", "红围巾可别弄乱啦！"] }
             if isGPT { return ["龙角很敏感的，轻点摸~", "嘿嘿，被夸奖啦！"] }
             if isClaude { return ["谢谢摸摸，感觉更有灵感了！", "好温柔呀~"] }
@@ -199,42 +206,55 @@ struct PetDialogue {
             if isFish { return ["呜哇不许捏脸！才没有肉嘟嘟！", "戳、戳脸干嘛呀（害羞捂脸）", "哼！再戳本鱼要鼓腮帮子啦！", "脸颊会被戳圆的啦~"] }
             if isChiikawa { return ["呜哇…别戳吉伊的脸啦…", "哇啊！（吓一跳）", "脸颊软软的不能乱捏哦…"] }
             if isHachiware { return ["哎呀！戳脸会痒的啦~", "呜哇，吓我一跳！"] }
+            if isPhrolovaViolin { return ["别碰绷带那边…会有点疼的。", "戳脸的话，今晚的乐章可要走音咯…"] }
+            if isPhrolova { return ["呜哇…别捏糯糯的脸啦（红透了）", "戳、戳脸会害羞的啦…"] }
             return ["呜哇别戳脸啦~", "害羞了啦…", "再捏脸要生气咯！"]
 
         case .patTail:
             if isFish { return ["呀！鲸鱼尾巴很敏感的啦~", "再挠尾巴要甩你一脸泡泡哦！", "顺毛中…算你手法不错~", "尾巴才不是摆设呢！"] }
             if isChiikawa { return ["呀！圆尾巴好痒呀！", "呜哇别挠小尾巴~"] }
             if isHachiware { return ["蓝尾巴被发现了！好痒哈哈~", "轻轻挠的话很舒服呢~"] }
+            if isPhrolova { return ["别拽大蝴蝶结呀，会散掉的…", "裙摆和长发都要好好整理哦~"] }
             return ["呀，那里好痒！", "别挠那边啦~"]
 
         case .patBody:
             if isFish { return ["戳我干嘛呀？陪我玩会儿！", "围裙上的小鲸鱼可爱吧~", "嘿嘿，要投喂的话可以双击我哦~"] }
             if isChiikawa { return ["哇啊！要一起玩吗？", "肚子软绵绵的~"] }
             if isHachiware { return ["嘿嘿，要一起拍张照吗？", "干劲满满！"] }
+            if isPhrolovaViolin { return ["要听一段小提琴独奏吗？", "蝴蝶结系得很工整吧~"] }
+            if isPhrolova { return ["戳糯糯干嘛呀…（害羞低头）", "红白蝴蝶结好看吗？"] }
             return ["戳戳~ 要一起玩吗？", "贴贴！"]
 
         case .patCombo:
             if isFish { return ["啊啊啊头发要炸毛啦！", "连摸这么多下，今天白饭管够吗？", "开心到起飞啦！！"] }
             if isChiikawa { return ["哇啊啊！！吉伊开心到蹦起来啦！！", "呜呜最喜欢你了！！"] }
             if isHachiware { return ["太棒啦！！今天一定是超幸运的一天！", "哈哈好痒啊停一下~"] }
+            if isPhrolovaViolin { return ["真拿你没办法…这份偏爱我就收下了。", "好啦好啦，弗洛洛开心了~"] }
+            if isPhrolova { return ["呜哇哇！！糯糯要害羞到冒烟啦！！", "连摸这么多下，最喜欢你了~"] }
             return ["连击摸头！好感度 UP！", "哈哈太痒啦停一下~", "超喜欢你的！！"]
 
         case .dizzy:
             if isFish { return ["转晕啦…全是小星星…", "呜哇别甩大肥鱼了！", "天旋地转…要吐泡泡了…"] }
             if isChiikawa { return ["呜哇哇转晕啦…吉伊眼冒金星…", "停、停下来哇啊…"] }
             if isHachiware { return ["呜哇！天旋地转啦！", "小八的蓝耳朵都要转飞啦…"] }
+            if isPhrolovaViolin { return ["停下来…音符全在眼前打转了…", "呜…连琴弓都拿不稳啦…"] }
+            if isPhrolova { return ["呜哇…糯糯转晕了…要哭出来了…", "停、停下啦，满眼都是星星…"] }
             return ["转晕啦…星星在转…", "停、停下来，头好晕…", "呜哇被甩成陀螺啦！"]
 
         case .sleep:
             if isFish { return ["哈欠…有点困了…", "DeepSleep 模式启动…zZz", "先打个盹，有事戳我哦…"] }
             if isChiikawa { return ["呜…吉伊有点困了…zZz", "先眯一会儿哦…"] }
             if isHachiware { return ["稍微休息一下吧…zZz", "困困的，安静陪着你…"] }
+            if isPhrolovaViolin { return ["乐章暂歇…我也小憩片刻吧…zZz", "安静守在你身边打个盹…"] }
+            if isPhrolova { return ["糯糯有点困了…先眯一会儿哦…zZz", "安静团在桌角打盹…"] }
             return ["有点困了…眯一会儿…", "zZz…安静陪着你…"]
 
         case .work:
             if isFish { return ["全息键盘就位，本大肥鱼开工啦~", "敲敲敲，今天也在努力干活！"] }
             if isChiikawa { return ["吉伊也在努力拔草挣钱中！", "加油加油，一定可以的！"] }
             if isHachiware { return ["小八陪你一起努力！一定能顺利搞定！", "干劲满满，冲呀！"] }
+            if isPhrolovaViolin { return ["指挥彼岸花与代码一起奏响节拍~", "专注当下，这一节不会出错的。"] }
+            if isPhrolova { return ["糯糯抱好小电脑，陪你一起敲代码~", "哒哒哒…认真干活中，不许偷懒哦~"] }
             if isHunyuan { return ["拨拨算盘，正在认真推演~"] }
             return ["认真工作中…", "加油写代码，我替你看着！"]
 
@@ -242,6 +262,8 @@ struct PetDialogue {
             if isFish { return ["嗯…容本大肥鱼好好想想…", "思考冒泡中…（也在想晚饭吃啥）"] }
             if isChiikawa { return ["嗯…（吉伊认真思考中…）", "这个该怎么办呢…"] }
             if isHachiware { return ["我想想看…说不定有好办法呢！", "嗯哼，原来是这样吗？"] }
+            if isPhrolovaViolin { return ["🎻 弦声响起…听一曲找找灵感吧~", "（闭眼拉起小提琴，彼岸花静静摇曳…）"] }
+            if isPhrolova { return ["嗯…糯糯帮你仔细检查一下~", "让我想想看这里有没有小 bug…"] }
             return ["思考中…", "让我想想看…"]
 
         case .eat:
@@ -252,12 +274,16 @@ struct PetDialogue {
             if isFish { return ["好耶！大成功！！", "大肥鱼欢呼！"] }
             if isChiikawa { return ["哇啊！！吉伊开心蹦高高！", "太好啦！！"] }
             if isHachiware { return ["竟然成功了？！太好了呢！！", "好耶！小八欢呼！"] }
+            if isPhrolovaViolin { return ["完美谢幕~ 今晚的乐章献给你。", "做得很好呢，弗洛洛为你鼓掌。"] }
+            if isPhrolova { return ["太好啦！糯糯也跟着开心起来了~", "嘿嘿，顺利完成啦！"] }
             return ["好耶！太棒啦！", "庆祝一下！"]
 
         case .playful:
             if isFish { return ["伸个大懒腰~", "吐泡泡玩~", "摸鱼时刻最舒服啦~"] }
             if isChiikawa { return ["蹦蹦跳跳~", "和大家在一起最开心了~"] }
             if isHachiware { return ["活动一下筋骨~", "今天天气真不错呢！"] }
+            if isPhrolovaViolin { return ["🎻 轻轻拉一段旋律放松一下吧~", "偶尔也要从忙碌里抽身喘口气哦。"] }
+            if isPhrolova { return ["糯糯伸个小懒腰~", "摸鱼的时候也别忘了喝水哦~"] }
             return ["活动一下筋骨~", "摸鱼时刻~"]
         }
     }
@@ -501,9 +527,13 @@ struct PetBrain {
         if shouldGroove {
             guard !isDragging, now >= dizzyUntil else { return }
             stopMotionAndWake()
-            pickMusicClip(now: now, roll: Int.random(in: 0..<1000))
+            pickMusicClip(now: now, roll: Int.random(in: 0..<1000), petID: petID)
             let src = appName.map { "「\($0)」" } ?? "音乐"
-            pendingBubble = "♪ 听到\(src)啦！开启蹦迪演奏模式~"
+            if petID.lowercased().contains("violin") {
+                pendingBubble = "🎻 听到\(src)啦！弗洛洛为你拉一曲小提琴~"
+            } else {
+                pendingBubble = "♪ 听到\(src)啦！开启蹦迪演奏模式~"
+            }
         } else {
             // If currently playing a music groove clip (not user-triggered), gently settle back
             if now >= manualOverrideUntil, !isDragging, now >= dizzyUntil {
@@ -874,7 +904,7 @@ struct PetBrain {
         pendingBubble = PetDialogue.pick(for: petID, event: .dizzy)
     }
 
-    mutating func onDragEnd(now: TimeInterval) {
+    mutating func onDragEnd(now: TimeInterval, petID: String = "") {
         lastInteraction = now
         isDragging = false
         velocityX = 0
@@ -886,7 +916,7 @@ struct PetBrain {
             dizzyUntil = max(dizzyUntil, now + 3.0)
             stateUntil = dizzyUntil
         } else if musicActive && musicReactionEnabled {
-            pickMusicClip(now: now, roll: Int.random(in: 0..<1000))
+            pickMusicClip(now: now, roll: Int.random(in: 0..<1000), petID: petID)
         } else {
             action = .idle
             stateUntil = now + 4.5
@@ -906,13 +936,14 @@ struct PetBrain {
         manualOverrideUntil = stateUntil
 
         switch target {
-        case .thinking: pendingBubble = PetDialogue.pick(for: petID, event: .thinking)
-        case .work, .review: pendingBubble = PetDialogue.pick(for: petID, event: .work)
+        case .thinking, .review: pendingBubble = PetDialogue.pick(for: petID, event: .thinking)
+        case .work: pendingBubble = PetDialogue.pick(for: petID, event: .work)
         case .eatToken: pendingBubble = PetDialogue.pick(for: petID, event: .eat)
         case .celebrate: pendingBubble = PetDialogue.pick(for: petID, event: .celebrate)
         case .wave, .jump: pendingBubble = PetDialogue.pick(for: petID, event: .patHead)
         case .yawn, .wait: pendingBubble = PetDialogue.pick(for: petID, event: .sleep)
         case .stretch, .bubbles: pendingBubble = PetDialogue.pick(for: petID, event: .playful)
+        case .fail: pendingBubble = PetDialogue.pick(for: petID, event: .patFace)
         default: break
         }
     }
@@ -1026,7 +1057,7 @@ struct PetBrain {
             velocityX = 0
             velocityY = 0
             if now >= stateUntil {
-                pickMusicClip(now: now, roll: seed ?? Int.random(in: 0..<1000))
+                pickMusicClip(now: now, roll: seed ?? Int.random(in: 0..<1000), petID: petID)
             }
         } else if sleeping && sleptFromUserIdle && userIdleSeconds < 5 && period != .lateNight {
             // User returned to the Mac -> wake up happily with a stretch!
@@ -1075,7 +1106,7 @@ struct PetBrain {
                          isGrooving: groovingNow, bubble: msg)
     }
 
-    private mutating func pickMusicClip(now: TimeInterval, roll: Int) {
+    private mutating func pickMusicClip(now: TimeInterval, roll: Int, petID: String = "") {
         velocityX = 0
         velocityY = 0
         let clips = availablePlus(from: Self.musicClipIDs)
@@ -1091,7 +1122,11 @@ struct PetBrain {
             stateUntil = now + min(chosen.duration, 18.0)
         } else {
             activePlusClipID = nil
-            action = (roll % 2 == 0) ? .jump : .wave
+            if petID.lowercased().contains("violin") {
+                action = .review // Row 8: Phrolova playing violin!
+            } else {
+                action = (roll % 2 == 0) ? .jump : .wave
+            }
             stateUntil = now + 6.0
         }
     }

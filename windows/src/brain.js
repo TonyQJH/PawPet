@@ -336,16 +336,20 @@ class PetBrain {
     return this.byID.has('走路');
   }
 
-  setPet(clips, hasRealWalkOverride, now) {
+  setPet(clips, hasRealWalkOverride, now, petID = '') {
     this.clips = clips || [];
     this.byID = new Map(this.clips.map(c => [c.id, c]));
     this.hasRealWalkOverride = hasRealWalkOverride;
+    this.petID = String(petID || '');
     this.activeClipID = this.byID.has('待机呼吸休闲') ? '待机呼吸休闲' : null;
     this.spriteAction = 'idle';
     this._stopAndWake();
     this.teaserActive = false;
     this.stateUntil = now + 4.0;
   }
+
+  _isPhrolovaViolin() { return /phrolova-violin/i.test(this.petID || ''); }
+  _isPhrolova() { return /phrolova|nuonuo|弗洛洛|糯糯/i.test(this.petID || ''); }
 
   availableFrom(ids) {
     return ids.map(id => this.byID.get(id)).filter(Boolean);
@@ -372,6 +376,10 @@ class PetBrain {
       this.pendingBubble = '哇…哇啊！（吉伊报到啦，今天也一起加油~）';
     } else if (/hachiware|小八/i.test(raw)) {
       this.pendingBubble = '竟然是小八来陪你干活吗？！太好了呢！';
+    } else if (this._isPhrolovaViolin() || /小提琴/.test(raw)) {
+      this.pendingBubble = '弗洛洛应邀而来…要听一曲小提琴吗？';
+    } else if (this._isPhrolova() || /phrolova|弗洛洛|糯糯/i.test(raw)) {
+      this.pendingBubble = '糯糯来啦…抱好小电脑，会安静陪你干活的~';
     } else {
       this.pendingBubble = `${raw || '桌宠'}报到！今天也请多关照~`;
     }
@@ -396,10 +404,12 @@ class PetBrain {
         return { hearts: 4, isFeed: true };
       } else {
         this.activeClipID = null;
-        this.spriteAction = 'jump';
+        this.spriteAction = this._isPhrolovaViolin() ? 'review' : 'jump';
         this.stateUntil = now + 5.5;
         this.manualOverrideUntil = this.stateUntil;
-        this.pendingBubble = '哇啊！开心蹦高高~';
+        this.pendingBubble = this._isPhrolovaViolin()
+          ? '🎻 为你奏一段小提琴独奏吧~'
+          : (this._isPhrolova() ? '呜哇…糯糯害羞脸红啦~' : '哇啊！开心蹦高高~');
         return { hearts: 4, isFeed: false };
       }
     }
@@ -423,7 +433,17 @@ class PetBrain {
       return { hearts: 5, isFeed: false };
     }
 
-    const zoneMap = {
+    const zoneMap = this._isPhrolovaViolin() ? {
+      head: { ids: [], sprite: 'wave', lines: ['嗯…难得有人敢这样摸我的头呢。', '轻轻摸的话，我会替你拉一首安神的曲子。'], hearts: 3 },
+      face: { ids: [], sprite: 'fail', lines: ['别碰绷带那边…会有点疼的。', '戳脸的话，今晚的乐章可要走音咯…'], hearts: 2 },
+      tail: { ids: [], sprite: 'wave', lines: ['别拽大蝴蝶结呀，会散掉的…', '裙摆和长发都要好好整理哦~'], hearts: 2 },
+      body: { ids: [], sprite: 'jump', lines: ['要听一段小提琴独奏吗？双击我可以演奏哦~', '蝴蝶结系得很工整吧~'], hearts: 2 },
+    } : this._isPhrolova() ? {
+      head: { ids: [], sprite: 'wave', lines: ['呜…被摸头了（糯糯悄悄开心）', '头发会揉乱的啦…不过挺舒服的~'], hearts: 3 },
+      face: { ids: [], sprite: 'fail', lines: ['呜哇…别捏糯糯的脸啦（红透了）', '戳、戳脸会害羞的啦…'], hearts: 2 },
+      tail: { ids: [], sprite: 'wave', lines: ['别拽红白蝴蝶结呀~', '长发飘起来啦…'], hearts: 2 },
+      body: { ids: [], sprite: 'jump', lines: ['戳糯糯干嘛呀…（害羞低头）', '红白蝴蝶结好看吗？'], hearts: 2 },
+    } : {
       head: { ids: ['点击回应-元气挥手', '待机呼吸休闲'], sprite: 'wave', lines: ['嘿嘿，摸摸头最舒服啦~', '再摸呆毛要翘起来啦！', '摸头可以，别捏脸~'], hearts: 3 },
       face: { ids: ['害羞捂脸偷看', '生气鼓腮跺脚', '尴尬抠手指', '打滚-原地'], sprite: 'fail', lines: ['呜哇不许捏脸！才没有肉嘟嘟！', '戳、戳脸干嘛呀…', '哼！再戳要委屈啦！'], hearts: 2 },
       tail: { ids: ['梳理鲸鱼尾巴', '鲸鱼吐泡泡特效', '得意炫耀转圈'], sprite: 'wave', lines: ['呀！鲸鱼尾巴很敏感的啦~', '再挠尾巴要甩你一脸泡泡哦！', '顺毛中…算你手法不错~'], hearts: 2 },
@@ -455,7 +475,9 @@ class PetBrain {
       this._stopAndWake();
       this._pickMusicClip(now, Math.floor(Math.random() * 1000));
       const src = appName ? `「${appName}」` : '音乐';
-      this.pendingBubble = `♪ 听到${src}啦！开启蹦迪演奏模式~`;
+      this.pendingBubble = this._isPhrolovaViolin()
+        ? `🎻 听到${src}啦！弗洛洛为你拉一曲小提琴~`
+        : `♪ 听到${src}啦！开启蹦迪演奏模式~`;
     } else if (now >= this.manualOverrideUntil && !this.isDragging && now >= this.dizzyUntil) {
       this.activeClipID = this.byID.has('待机呼吸休闲') ? '待机呼吸休闲' : null;
       this.spriteAction = 'idle';
@@ -872,7 +894,7 @@ class PetBrain {
       this.stateUntil = now + Math.min(c.duration, 18.0);
     } else {
       this.activeClipID = null;
-      this.spriteAction = roll % 2 === 0 ? 'jump' : 'wave';
+      this.spriteAction = this._isPhrolovaViolin() ? 'review' : (roll % 2 === 0 ? 'jump' : 'wave');
       this.stateUntil = now + 6.0;
     }
   }

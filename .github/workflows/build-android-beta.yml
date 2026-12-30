@@ -68,11 +68,13 @@ jobs:
           echo "Total bundled Android WebM animations: $COUNT"
           if [ "$COUNT" -lt 175 ]; then echo "Too few animations: $COUNT"; exit 1; fi
 
-          echo "Downloading curated Chiikawa & Hachiware packs (OhMyChiikawa + tac0de pixel)..."
+          echo "Downloading curated Chiikawa, Hachiware & Wuthering Waves Phrolova packs..."
           mkdir -p android/app/src/main/assets/pets/ohmy-chiikawa \
                    android/app/src/main/assets/pets/ohmy-hachiware \
                    android/app/src/main/assets/pets/pixel-chiikawa \
-                   android/app/src/main/assets/pets/pixel-hachiware
+                   android/app/src/main/assets/pets/pixel-hachiware \
+                   android/app/src/main/assets/pets/phrolova-nuonuo \
+                   android/app/src/main/assets/pets/phrolova-violin
           curl -fsSL --max-time 25 -o android/app/src/main/assets/pets/ohmy-chiikawa/spritesheet.webp \
             "https://raw.githubusercontent.com/WayneYe912/OhMyChiikawa/main/codex_pet/install-ohmychiikawa-pets/assets/pets/ohmychiikawa-chiikawa/spritesheet.webp"
           curl -fsSL --max-time 25 -o android/app/src/main/assets/pets/ohmy-hachiware/spritesheet.webp \
@@ -81,7 +83,11 @@ jobs:
             "https://raw.githubusercontent.com/tac0de/codex-chiikawa-pets/main/pets/chiikawa/spritesheet.webp"
           curl -fsSL --max-time 25 -o android/app/src/main/assets/pets/pixel-hachiware/spritesheet.webp \
             "https://raw.githubusercontent.com/tac0de/codex-chiikawa-pets/main/pets/hachiware/spritesheet.webp"
-          echo "All 4 curated Chiikawa/Hachiware spritesheets ready!"
+          curl -fsSL --max-time 25 -o android/app/src/main/assets/pets/phrolova-nuonuo/spritesheet.webp \
+            "https://raw.githubusercontent.com/sherlidian01-web/Phrolova-codex-pet/main/Phrolova/spritesheet.webp"
+          curl -fsSL --max-time 25 -o android/app/src/main/assets/pets/phrolova-violin/spritesheet.webp \
+            "https://assets.petdex.dev/pets/phrolova-e2e510323938/sprite.webp"
+          echo "All 6 curated spritesheets ready!"
 
       - name: Generate Beta Signing Keystore
         working-directory: android/app

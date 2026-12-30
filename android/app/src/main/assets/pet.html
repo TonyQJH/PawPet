@@ -226,6 +226,9 @@ let bubbleTimer = null;
 
 function isChiikawa() { return petId.includes('chiikawa'); }
 function isHachiware() { return petId.includes('hachiware'); }
+function isPhrolovaViolin() { return petId.includes('phrolova-violin'); }
+function isPhrolovaNuonuo() { return petId.includes('phrolova-nuonuo') || petId.includes('nuonuo'); }
+function isPhrolova() { return isPhrolovaViolin() || isPhrolovaNuonuo() || petId.includes('phrolova'); }
 
 function showBubble(text, dur = 3.6) {
   if (!prefs.bubblesEnabled || !text) return;
@@ -248,12 +251,14 @@ function avail(ids) { return ids.map(id => byID.get(id)).filter(Boolean); }
 function helloLine() {
   if (isChiikawa()) return pick(['哇…哇啊！（吉伊报到啦~）', '呜呜，今天也要鼓起勇气一起加油！']);
   if (isHachiware()) return pick(['竟然是小八来陪你吗？！太好了呢！', '小八来啦~ 晚上要不要一起吃郎拉面？']);
+  if (isPhrolovaViolin()) return pick(['弗洛洛应邀而来…要听一曲小提琴吗？', '彼岸花开了，我会安静陪在你桌边。']);
+  if (isPhrolova()) return pick(['糯糯来啦…抱好小电脑陪你一起干活~', '（悄悄探头）糯糯报到，请多关照~']);
   return `大肥鱼报到！${clips.length} 个动作全就位啦~`;
 }
 
 function pickMusic(now) {
   vx = 0; vy = 0;
-  if (petKind === 'spritesheet') { spriteAction = Math.random() < 0.5 ? 'jump' : 'wave'; stateUntil = now + 4.5; return; }
+  if (petKind === 'spritesheet') { spriteAction = isPhrolovaViolin() ? 'review' : (Math.random() < 0.5 ? 'jump' : 'wave'); stateUntil = now + 4.5; return; }
   const pool = avail(MUSIC_CLIPS);
   if (!pool.length) return;
   const filtered = pool.filter(c => c.id !== lastIdleKey);
@@ -338,6 +343,8 @@ function pollChime(now) {
   }
   const msg = isChiikawa() ? `🔔 ${t} 啦！吉伊提醒你记得喝水休息哦~`
     : isHachiware() ? `🔔 小八报时：${t} 啦！${h === 12 ? '要不要一起吃郎拉面？' : '继续加油呢！'}`
+    : isPhrolovaViolin() ? `🎻 ${t} 报时乐章响起~ 稍微歇息片刻，听弗洛洛拉一曲吧。`
+    : isPhrolova() ? `🎀 糯糯提醒你：现在 ${t} 啦，记得喝口水歇歇眼睛哦~`
     : (h === 12 && m === 0) ? '🔔 12:00 整点报时，干饭时间到啦~'
     : (h === 18 && m === 0) ? '🔔 18:00 整点啦，准备下班干饭咯~'
     : (h >= 23 || h <= 5) ? `🔔 ${t} 啦，夜深了早点睡觉护肝哦…`
@@ -399,7 +406,21 @@ window.petTriggerSprite = (act) => {
   vx = 0; vy = 0; dizzyUntil = 0;
   spriteAction = act || 'wave'; spriteFrame = 0; spriteElapsed = 0;
   stateUntil = now + 7.0; manualOverrideUntil = stateUntil;
-  const lineMap = {
+  const lineMap = isPhrolovaViolin() ? {
+    wave: '你好，我会安静陪在你桌边。',
+    jump: '偶尔也要从忙碌里抽身喘口气哦~',
+    fail: '别碰绷带那边…会有点疼的。',
+    review: '🎻 弦声响起…听一曲小提琴找找灵感吧~',
+    work: '🌺 指挥彼岸花与代码一起奏响节拍~',
+    wait: '乐章暂歇，静静等你…',
+  } : isPhrolova() ? {
+    wave: '嗨呀~ 糯糯向你打招呼！',
+    jump: '呜哇…突然靠近会害羞脸红的啦…',
+    fail: '呜呜…糯糯受委屈啦…',
+    review: '嗯…糯糯帮你仔细检查一下~',
+    work: '💻 糯糯抱好小电脑，陪你一起敲代码~',
+    wait: '🎀 糯糯乖乖等你回来哦…',
+  } : {
     wave: isChiikawa() ? '哇啊！挥挥手~' : '嘿嘿，你好呀！',
     jump: isChiikawa() ? '哇啊！！开心蹦高高！' : '好耶！太棒啦！',
     fail: isChiikawa() ? '呜哇…吉伊吓一跳…' : '呜呜…耳朵耷拉下来了…',
@@ -417,15 +438,24 @@ window.petPat = (zone, isDouble) => {
   if (petKind === 'spritesheet') {
     if (window.AndroidPet) window.AndroidPet.onStatUpdate(false);
     if (isDouble) {
-      spriteAction = 'jump'; spriteFrame = 0; stateUntil = now + 5.0; manualOverrideUntil = stateUntil;
-      showBubble(isChiikawa() ? '哇啊！！吉伊开心蹦起来啦！' : '好耶！小八开心跳高高！');
+      spriteAction = isPhrolovaViolin() ? 'review' : 'jump';
+      spriteFrame = 0; stateUntil = now + 5.5; manualOverrideUntil = stateUntil;
+      const dblMsg = isPhrolovaViolin() ? '🎻 为你奏一段小提琴独奏吧~'
+        : isPhrolova() ? '呜哇…被双击了，糯糯害羞脸红啦~'
+        : isChiikawa() ? '哇啊！！吉伊开心蹦起来啦！'
+        : '好耶！小八开心跳高高！';
+      showBubble(dblMsg);
       spawnHearts(4); squashStart = now; return;
     }
     spriteAction = zone === 'face' ? 'fail' : (zone === 'body' ? 'jump' : 'wave');
     spriteFrame = 0; stateUntil = now + 4.8; manualOverrideUntil = stateUntil;
-    const msg = isChiikawa()
-      ? (zone === 'face' ? '呜哇…别戳吉伊的脸啦…' : pick(['哇啊…摸摸小圆耳好开心！', '呜呜，谢谢摸摸~']))
-      : (zone === 'face' ? '呜哇，吓小八一跳！' : pick(['好耶！被摸头了好开心呢！', '蓝耳朵痒痒的哈哈~']));
+    const msg = isPhrolovaViolin()
+      ? (zone === 'face' ? '别碰绷带那边…会有点疼的。' : pick(['嗯…难得有人敢这样摸我的头呢。', '轻轻摸的话，我会替你拉一首安神的曲子。']))
+      : isPhrolova()
+        ? (zone === 'face' ? '呜哇…别捏糯糯的脸啦（红透了）' : pick(['呜…被摸头了（糯糯悄悄开心）', '头发会揉乱的啦…不过挺舒服的~']))
+        : isChiikawa()
+          ? (zone === 'face' ? '呜哇…别戳吉伊的脸啦…' : pick(['哇啊…摸摸小圆耳好开心！', '呜呜，谢谢摸摸~']))
+          : (zone === 'face' ? '呜哇，吓小八一跳！' : pick(['好耶！被摸头了好开心呢！', '蓝耳朵痒痒的哈哈~']));
     showBubble(msg); spawnHearts(3); squashStart = now; return;
   }
 
@@ -484,7 +514,11 @@ window.petDizzy = () => {
   vx = 0; vy = 0; dizzyUntil = now + 3.4; stateUntil = dizzyUntil;
   if (petKind === 'spritesheet') spriteAction = 'fail';
   else activeClipID = byID.has('碰撞回应-眩晕扶额') ? '碰撞回应-眩晕扶额' : (byID.has('无语扶额') ? '无语扶额' : activeClipID);
-  showBubble(isChiikawa() ? '呜哇哇转晕啦…吉伊眼冒金星…' : isHachiware() ? '呜哇！小八的蓝耳朵都要转飞啦…' : pick(['转晕啦…全是小星星…','呜哇别摇大肥鱼了！']));
+  showBubble(isPhrolovaViolin() ? '停下来…音符全在眼前打转了…'
+    : isPhrolova() ? '呜哇…糯糯转晕了…要哭出来了…'
+    : isChiikawa() ? '呜哇哇转晕啦…吉伊眼冒金星…'
+    : isHachiware() ? '呜哇！小八的蓝耳朵都要转飞啦…'
+    : pick(['转晕啦…全是小星星…','呜哇别摇大肥鱼了！']));
 };
 
 window.petMusicChanged = (playing) => {
@@ -493,7 +527,10 @@ window.petMusicChanged = (playing) => {
   if (next === musicActive) return;
   musicActive = next;
   if (next) {
-    if (!isDragging && now >= dizzyUntil && !teaserActive) { pickMusic(now); showBubble('♪ 听到音乐啦！一起跟着节奏摇摆~'); }
+    if (!isDragging && now >= dizzyUntil && !teaserActive) {
+      pickMusic(now);
+      showBubble(isPhrolovaViolin() ? '🎻 听到音乐啦！弗洛洛为你拉一曲小提琴~' : '♪ 听到音乐啦！一起跟着节奏摇摆~');
+    }
   } else if (now >= manualOverrideUntil) {
     if (petKind === 'spritesheet') spriteAction = 'idle';
     else activeClipID = byID.has('待机呼吸休闲') ? '待机呼吸休闲' : activeClipID;
@@ -628,7 +665,7 @@ function tick() {
   } else if (!isDragging && !dizzy) {
     if (grooving) {
       vx = 0; vy = 0;
-      if (petKind === 'spritesheet') spriteAction = (Math.floor(now / 2.2) % 2 === 0) ? 'jump' : 'wave';
+      if (petKind === 'spritesheet') spriteAction = isPhrolovaViolin() ? 'review' : ((Math.floor(now / 2.2) % 2 === 0) ? 'jump' : 'wave');
       else if (now >= stateUntil) pickMusic(now);
     } else if (now >= stateUntil) {
       chooseNext(now);

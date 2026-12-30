@@ -172,8 +172,19 @@ try {
   const imported = importPetItem(skinFile, customDir);
   assert.strictEqual(imported.kind, 'pawskin');
   assert.strictEqual(seriesGroup(imported.id, imported.displayName), '大肥鱼');
+  assert.strictEqual(seriesGroup('phrolova-nuonuo', '弗洛洛 · 糯糯 Q版'), '鸣潮');
+  assert.strictEqual(seriesGroup('phrolova-violin', '弗洛洛 · 原设小提琴'), '鸣潮');
   const list = discoverPets([customDir]);
   assert.strictEqual(list.length, 1);
+
+  // 9) Phrolova dual-pack violin music & dialogue
+  const vBrain = new PetBrain([], 0, true);
+  vBrain.setPet([], true, 0, 'phrolova-violin');
+  vBrain.onMusicStateChanged(true, 'Spotify', 10);
+  const vTick = vBrain.tick(10.1);
+  assert.strictEqual(vTick.spriteAction, 'review');
+  assert.strictEqual(vTick.isGrooving, true);
+  assert.ok(vTick.bubble && vTick.bubble.includes('小提琴'));
 } finally {
   fs.rmSync(tmpRoot, { recursive: true, force: true });
 }

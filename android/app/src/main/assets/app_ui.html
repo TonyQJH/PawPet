@@ -131,6 +131,54 @@
     --deco: "■ □ ♪ ★";
   }
 
+  /* Theme 6: 弗洛洛 · 糯糯 Q版 (银雾绯红蝴蝶结软萌风!) */
+  body[data-theme="phrolova-nuonuo"] {
+    --page-bg: linear-gradient(170deg, #F1F5F8 0%, #FCECF0 54%, #FFF6F7 100%);
+    --hero-bg: linear-gradient(145deg, #FFFFFF 0%, #FDE4EA 58%, #EBF2F6 100%);
+    --hero-border: 2.5px solid #443343;
+    --hero-shadow: 0 6px 0 #F2BAC7;
+    --card-bg: rgba(255,253,254,0.95);
+    --card-border: 2px solid #443343;
+    --card-shadow: 0 4px 0 #F3CAD3;
+    --radius-lg: 25px;
+    --radius-md: 16px;
+    --ink: #352534;
+    --sub: #7D6277;
+    --accent: #DA3E58;
+    --accent2: #FF7F96;
+    --cta-bg: linear-gradient(95deg, #DE425B 0%, #F56F88 100%);
+    --cta-shadow: 0 5px 0 #9E2439;
+    --pill-active-bg: linear-gradient(95deg, #DC3E58, #F16D85);
+    --sw-on-bg: linear-gradient(90deg, #DC3E58, #FF7F96);
+    --top-bar-bg: rgba(255,251,252,0.92);
+    --avatar-bg: radial-gradient(circle at 50% 60%, #FFFFFF, #FDEBF0);
+    --deco: "✿  ♥  ✦";
+  }
+
+  /* Theme 7: 弗洛洛 · 原设小提琴 (彼岸花绯红 × 银灰乐谱剧场风!) */
+  body[data-theme="phrolova-violin"] {
+    --page-bg: linear-gradient(168deg, #ECE7F2 0%, #F7E5EC 52%, #F1ECF6 100%);
+    --hero-bg: linear-gradient(145deg, #FAF6FB 0%, #F6DCE5 58%, #E8E3F0 100%);
+    --hero-border: 2px solid #3D2034;
+    --hero-shadow: 0 8px 22px rgba(132,32,62,0.16);
+    --card-bg: rgba(253,250,252,0.94);
+    --card-border: 1.8px solid rgba(124,48,74,0.42);
+    --card-shadow: 0 6px 18px rgba(92,28,54,0.09);
+    --radius-lg: 20px;
+    --radius-md: 13px;
+    --ink: #291828;
+    --sub: #6F5168;
+    --accent: #B81D3A;
+    --accent2: #7D3F73;
+    --cta-bg: linear-gradient(95deg, #A91B37 0%, #CE3556 54%, #7E3D72 100%);
+    --cta-shadow: 0 7px 18px rgba(169,27,55,0.32);
+    --pill-active-bg: linear-gradient(95deg, #B41D3A, #863E74);
+    --sw-on-bg: linear-gradient(90deg, #B81D3A, #90417B);
+    --top-bar-bg: rgba(250,245,250,0.90);
+    --avatar-bg: radial-gradient(circle at 50% 58%, #FFFBFD, #F4DFE7);
+    --deco: "♪  ✦  ♫";
+  }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0; padding: 0; min-height: 100%;
@@ -144,7 +192,9 @@
   }
   body[data-theme="dafeiyu"],
   body[data-theme="ohmy-chiikawa"],
-  body[data-theme="ohmy-hachiware"] { background-size: cover; }
+  body[data-theme="ohmy-hachiware"],
+  body[data-theme="phrolova-nuonuo"],
+  body[data-theme="phrolova-violin"] { background-size: cover; }
 
   .wrap {
     position: relative; z-index: 1;
@@ -508,7 +558,7 @@
     <div class="card-hd" style="margin-bottom:6px;"><div class="card-title">💌 关于 PawPet &amp; 致谢原作者</div></div>
     <div class="nc-box">⚠️ 严禁任何形式商业化 · 本项目与所有内嵌素材遵循 CC BY-NC-SA 4.0，仅供个人免费非商业使用！</div>
     <div>🧪 Android Beta 测试版（暂不保障所有机型完美运行，欢迎 GitHub Issues 反馈）。</div>
-    <div style="margin-top:4px;">🙏 致谢原作者：<b>lokicorvus/crosspet</b>、<b>PC2005-cloud/dsh-pet</b>、<b>hunmer/aboutme-pets</b>、<b>shenliuyu18/dafeiyu-pet-assets</b>、<b>WayneYe912/OhMyChiikawa</b>、<b>tac0de/codex-chiikawa-pets</b>（《Chiikawa》角色原著版权归 <b>Nagano / ナガノ</b> 所有）。</div>
+    <div style="margin-top:4px;">🙏 致谢原作者：<b>lokicorvus/crosspet</b>、<b>PC2005-cloud/dsh-pet</b>、<b>hunmer/aboutme-pets</b>、<b>shenliuyu18/dafeiyu-pet-assets</b>、<b>WayneYe912/OhMyChiikawa</b>、<b>tac0de/codex-chiikawa-pets</b>（《Chiikawa》角色原著版权归 <b>Nagano / ナガノ</b> 所有）、<b>sherlidian01-web/Phrolova-codex-pet</b>、<b>esttwald (Petdex phrolova-3)</b>（《鸣潮》角色原著版权归 <b>库洛游戏 Kuro Games</b> 所有）。</div>
   </div>
 </div>
 
@@ -569,6 +619,22 @@ const THEMES = {
     taps: ['>> PAT +1 ♥ 太好了呢！', '>> 像素小八全速奔跑就绪！', '>> 摇一摇手机试试看？'],
     toyTitle: '🕹 8-BIT 动作指令',
   },
+  'phrolova-nuonuo': {
+    theme: 'phrolova-nuonuo', statusColor: '#F1F5F8',
+    title: '糯糯的绯红小屋 🎀', ctaOn: '🎀 召唤糯糯到桌面', ctaOff: '💤 让糯糯先回小屋',
+    speechIdle: '（悄悄探头）点下方按钮带糯糯去桌面，我抱好小电脑陪你干活~',
+    speechRun: '糯糯已经在桌面上啦！摸摸头会悄悄开心，别捏脸哦~',
+    taps: ['呜哇…别捏糯糯的脸啦（红透了）', '抱好小电脑啦，今天也一起慢慢来~', '拖到屏幕边边会缩进去偷偷看你哦~'],
+    toyTitle: '🎀 糯糯的专属动作',
+  },
+  'phrolova-violin': {
+    theme: 'phrolova-violin', statusColor: '#ECE7F2',
+    title: '弗洛洛的彼岸乐章 🎻', ctaOn: '🎻 召唤弗洛洛到桌面', ctaOff: '🥀 暂歇乐章回小屋',
+    speechIdle: '彼岸花已绽放…按下按钮，让弗洛洛在桌面为你奏响旋律吧。',
+    speechRun: '弗洛洛正在桌面守候。放首歌的话，我会为你拉起小提琴哦~',
+    taps: ['🎻 弦声响起…要听一曲小提琴独奏吗？', '别碰左眼绷带那边…轻轻摸头的话可以。', '双击桌面上的我，直接为你拉一段小提琴~'],
+    toyTitle: '🎻 弗洛洛的乐章指令',
+  },
 };
 
 const PRESET_CITIES = ['深圳', '北京', '上海', '广州', '杭州', '成都', '武汉', '南京'];
@@ -590,6 +656,10 @@ function loadHeroSprite(src, isPix) {
     heroSheetImg = img;
     const cw = Math.floor(img.width / 8), ch = Math.floor((208 * cw) / 192);
     heroCanvas.width = cw; heroCanvas.height = ch;
+    heroIdx = 0;
+    heroCtx.imageSmoothingEnabled = !heroPixel;
+    heroCtx.clearRect(0, 0, cw, ch);
+    heroCtx.drawImage(img, 0, 0, cw, ch, 0, 0, cw, ch);
   };
   img.src = src;
 }
@@ -598,7 +668,9 @@ function heroLoop(ts) {
   if (heroSheetImg && heroCanvas.style.display !== 'none') {
     const now = ts / 1000;
     const waving = now < heroWaveUntil;
-    heroRow = waving ? 3 : 0; heroFrames = waving ? 4 : 6;
+    const isViolin = state.selectedPetId === 'phrolova-violin';
+    heroRow = waving ? (isViolin ? 8 : 3) : 0;
+    heroFrames = waving ? (isViolin ? 6 : 4) : 6;
     if (now - heroTick > (waving ? 0.14 : 0.18)) {
       heroTick = now;
       heroIdx = (heroIdx + 1) % heroFrames;
@@ -642,6 +714,24 @@ function renderToys(pet) {
       <button class="toy" onclick="AndroidApp.randomClip()"><span class="toy-ic">🎲</span><div><div class="toy-name">随机演一幕</div><div class="toy-hint">183 个惊喜随机抽</div></div></button>
       <button class="toy" onclick="AndroidApp.triggerDizzy()"><span class="toy-ic">💫</span><div><div class="toy-name">转晕小星星</div><div class="toy-hint">摇一摇手机也能晕</div></div></button>
       <button class="toy wide" onclick="openLibrary()"><span class="toy-ic">🎭</span><div><div class="toy-name">打开 183 动作图鉴（按分类 / 搜索）</div><div class="toy-hint">吃喝 · 才艺表演 · 情绪反应 · 运动 · 换装</div></div></button>
+    `;
+  } else if (pet && pet.id === 'phrolova-violin') {
+    grid.innerHTML = `
+      <button class="toy" onclick="AndroidApp.playSpriteAction('review')"><span class="toy-ic">🎻</span><div><div class="toy-name">拉小提琴演奏</div><div class="toy-hint">放歌时也会自动拉琴</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('work')"><span class="toy-ic">🌺</span><div><div class="toy-name">彼岸花指挥</div><div class="toy-hint">专注奏响当前节拍</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('wave')"><span class="toy-ic">👋</span><div><div class="toy-name">优雅挥手</div><div class="toy-hint">向你致意打招呼</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('fail')"><span class="toy-ic">💧</span><div><div class="toy-name">落泪委屈</div><div class="toy-hint">戳脸也会触发哦</div></div></button>
+      <button class="toy" onclick="AndroidApp.toggleTeaser()"><span class="toy-ic">🎣</span><div><div class="toy-name">追小鱼干</div><div class="toy-hint">拖着满屏跑起来</div></div></button>
+      <button class="toy" onclick="AndroidApp.triggerDizzy()"><span class="toy-ic">💫</span><div><div class="toy-name">转晕星星</div><div class="toy-hint">摇一摇手机也能晕</div></div></button>
+    `;
+  } else if (pet && pet.id === 'phrolova-nuonuo') {
+    grid.innerHTML = `
+      <button class="toy" onclick="AndroidApp.playSpriteAction('work')"><span class="toy-ic">💻</span><div><div class="toy-name">抱电脑敲代码</div><div class="toy-hint">糯糯陪你一起干活</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('wave')"><span class="toy-ic">👋</span><div><div class="toy-name">开心打招呼</div><div class="toy-hint">举手笑眯眯贴贴</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('jump')"><span class="toy-ic">😳</span><div><div class="toy-name">害羞脸红</div><div class="toy-hint">双击桌宠也会害羞</div></div></button>
+      <button class="toy" onclick="AndroidApp.playSpriteAction('fail')"><span class="toy-ic">😭</span><div><div class="toy-name">捂嘴哭哭</div><div class="toy-hint">委屈名场面超萌</div></div></button>
+      <button class="toy" onclick="AndroidApp.toggleTeaser()"><span class="toy-ic">🎣</span><div><div class="toy-name">追小鱼干</div><div class="toy-hint">长发飘飘满屏跑</div></div></button>
+      <button class="toy" onclick="AndroidApp.triggerDizzy()"><span class="toy-ic">💫</span><div><div class="toy-name">转晕星星</div><div class="toy-hint">摇一摇手机也能晕</div></div></button>
     `;
   } else {
     // Tailored for 吉伊 & 小八: NO fake snack-feeding! Real sprite actions!

@@ -1,6 +1,6 @@
 {
   "name": "pawpet-windows",
-  "version": "1.0.2-beta.1",
+  "version": "1.0.3-beta.1",
   "description": "PawPet Desktop Pet (Windows Beta, Non-Commercial Only)",
   "main": "src/main.js",
   "scripts": {

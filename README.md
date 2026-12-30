@@ -1,6 +1,6 @@
 # PawPet 🐟🐾
 
-一款轻量、丝滑的原生跨平台桌面 & 手机悬浮电子宠物（内置 **「大肥鱼」全套 183 个原版高清动作** + 精选 **「吉伊 & 小八」双画风**（`OhMyChiikawa` 原画风 + `tac0de` 复古像素风），覆盖 **macOS / Windows / Android** 三端！）。
+一款轻量、丝滑的原生跨平台桌面 & 手机悬浮电子宠物（内置 **「大肥鱼」全套 183 个原版高清动作** + 精选 **「吉伊 & 小八」双画风**（`OhMyChiikawa` 原画风 + `tac0de` 复古像素风） + **《鸣潮》「弗洛洛 · 糯糯 & 原设小提琴」双款**，覆盖 **macOS / Windows / Android** 三端！）。
 
 > **平台进度**：
 > - **macOS 版**：正式可用（Apple Silicon & Intel 通用，已实机完整验证）
@@ -36,10 +36,10 @@
 
 ## 📦 下载与安装
 
-前往 [**v1.0.2 发布页**](https://github.com/TonyQJH/PawPet/releases/tag/v1.0.2) 或使用下面对应平台的下载链接。本版修复 Windows 桌宠走到静止鼠标下时可能无法右键、角色边缘点不到的问题，并处理三端拖拽中断后的状态恢复。
+前往 [**v1.0.3 发布页**](https://github.com/TonyQJH/PawPet/releases/tag/v1.0.3) 或使用下面对应平台的下载链接。本版全平台新增《鸣潮》**弗洛洛 · 糯糯 Q版**（抱电脑干活/跑步/害羞/哭哭）与 **弗洛洛 · 原设小提琴**（听歌自动拉小提琴、双击独奏、安卓端专属绯红蝴蝶结 & 彼岸花乐谱双主题 UI）。
 
 ### macOS（无需 `.dmg`，直接拖进应用程序）
-1. 下载 [**`PawPet-v1.0.2-macOS-Universal.zip`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.2/PawPet-v1.0.2-macOS-Universal.zip) 并双击解压，得到 **`PawPet.app`**。升级时请先从菜单栏退出旧版。
+1. 下载 [**`PawPet-v1.0.3-macOS-Universal.zip`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.3/PawPet-v1.0.3-macOS-Universal.zip) 并双击解压，得到 **`PawPet.app`**。升级时请先从菜单栏退出旧版。
 2. 直接把 **`PawPet.app`** 拖进 **「应用程序」(`/Applications`)** 文件夹。
 3. 双击打开即可在桌面与顶部菜单栏看到大肥鱼 🐟！右键或菜单栏可「设置天气城市」，填写如「深圳」后才会查询天气。
 
@@ -51,14 +51,14 @@
 ### Windows（🧪 Beta 尝鲜版 · 暂不保障可用性）
 > ⚠️ **免责说明**：Windows 版为云端 CI 自动编译打包的 **Beta 测试版**，作者本地没有 Windows 实机环境，**无法保证在你的电脑上 100% 正常运行**（如遇透明边框、杀软误报或闪退欢迎提 Issue 帮我们一起完善！）。
 
-1. 下载 [**`PawPet-v1.0.2-Windows-Beta-x64.zip`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.2/PawPet-v1.0.2-Windows-Beta-x64.zip) 并解压到任意文件夹（免安装、绿色便携）。
+1. 下载 [**`PawPet-v1.0.3-Windows-Beta-x64.zip`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.3/PawPet-v1.0.3-Windows-Beta-x64.zip) 并解压到任意文件夹（免安装、绿色便携）。
 2. 双击文件夹里的 **`PawPet.exe`** 运行（如 Windows SmartScreen 弹窗，点「更多信息 → 仍要运行」）。
 3. 右键桌宠或点击右下角系统托盘图标 🐟 即可切换动作、开启逗鱼模式、设置天气城市或退出。天气需先手动填写城市，不会自动定位。
 
 ### Android（🧪 Beta 尝鲜版 · 全局悬浮窗 · 需实机测试）
 > ⚠️ **免责说明**：Android 版为云端 CI 自动编译签名的 **Beta 测试版**（支持 Android 8.0–15），**暂不保障在所有安卓机型与定制 ROM 上完美运行**，欢迎安装尝鲜并在 Issues 反馈体验！
 
-1. 在手机上下载 [**`PawPet-v1.0.2-Android-Beta.apk`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.2/PawPet-v1.0.2-Android-Beta.apk) 安装。测试版每次构建使用独立签名，旧版不能直接覆盖安装。**卸载会清除本地设置和互动记录**，请先确认可以接受。
+1. 在手机上下载 [**`PawPet-v1.0.3-Android-Beta.apk`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.3/PawPet-v1.0.3-Android-Beta.apk) 安装。测试版每次构建使用独立签名，旧版不能直接覆盖安装。**卸载会清除本地设置和互动记录**，请先确认可以接受。
 2. 打开 **「PawPet 大肥鱼」** App，按界面提示点一下开启 **「悬浮窗权限」**（和推荐的「通知权限 / 忽略电池优化」防国产手机杀后台）。
 3. 点 **「🐟 开启桌面大肥鱼」**，大肥鱼就会常驻在微信、桌面和所有 App 的最上层陪你玩啦！（长按桌宠可随时回到设置页与 183 动作库；拖到屏幕左右边边可半隐藏探头偷看；摇一摇手机还会把她摇晕冒星星！）
 4. 打开设置页，在 **「🌦 城市天气联动」** 里点选城市（如「深圳」）或手动输入后点 **「查询保存」**。手机端不会自动定位，选好城市后才会显示当地天气。
@@ -93,6 +93,9 @@ PawPet 能这么可爱，全靠开源社区各位创作者的无私分享，在�
 - **吉伊 & 小八 · 原画风精灵图**：[`WayneYe912/OhMyChiikawa`](https://github.com/WayneYe912/OhMyChiikawa)（MIT）
 - **吉伊 & 小八 · 像素风精灵图**：[`tac0de/codex-chiikawa-pets`](https://github.com/tac0de/codex-chiikawa-pets)（MIT）
   （以上《Chiikawa》角色原著版权均归 **Nagano / ナガノ** 所有，仅限个人非商业粉丝交流使用）
+- **《鸣潮》弗洛洛 · 糯糯手绘 Q 版精灵图**：[`sherlidian01-web/Phrolova-codex-pet`](https://github.com/sherlidian01-web/Phrolova-codex-pet)
+- **《鸣潮》弗洛洛 · 原设小提琴 Q 版精灵图**：[`esttwald` / Petdex `phrolova-3`](https://petdex.dev/pets/phrolova-3)
+  （以上《鸣潮》角色原著版权均归 **库洛游戏（Kuro Games）** 所有，仅限个人非商业粉丝交流使用）
 - **Codex Q 版 AI 娘宠物格式参考**：[`savanna0425/llm-pet`](https://github.com/savanna0425/llm-pet)
 
 再次强调：**请尊重原作者版权，严禁将本项目及任何内嵌素材用于任何商业用途！**

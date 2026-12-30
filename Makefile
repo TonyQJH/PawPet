@@ -49,7 +49,7 @@ release: .build/PawPet-universal .build/AppIcon.icns Info.plist
 	cp Info.plist .build/Release/PawPet.app/Contents/
 	cp .build/AppIcon.icns .build/Release/PawPet.app/Contents/Resources/
 	if [ -d "$(LOCAL_DAFEIYU)" ]; then /usr/bin/ditto --norsrc "$(LOCAL_DAFEIYU)" .build/Release/PawPet.app/Contents/Resources/pets/dsh-dafeiyu; fi
-	for p in ohmy-chiikawa ohmy-hachiware pixel-chiikawa pixel-hachiware; do \
+	for p in ohmy-chiikawa ohmy-hachiware pixel-chiikawa pixel-hachiware phrolova-nuonuo phrolova-violin; do \
 		if [ -d "$(HOME)/Library/Application Support/PawPet/pets/$$p" ]; then \
 			/usr/bin/ditto --norsrc "$(HOME)/Library/Application Support/PawPet/pets/$$p" ".build/Release/PawPet.app/Contents/Resources/pets/$$p"; \
 		fi; \

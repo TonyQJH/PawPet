@@ -140,7 +140,7 @@ function selectPet(id, announce) {
   activePet = entry;
   prefs.selectedPetID = entry.id;
   savePrefs();
-  brain.setPet(entry.clips || [], entry.hasRealWalk, now);
+  brain.setPet(entry.clips || [], entry.hasRealWalk, now, entry.id);
   lastSentRenderKey = '';
   if (announce) brain.onLaunch(entry.displayName, now);
   rebuildTrayMenu();
@@ -450,6 +450,28 @@ function buildMenuTemplate() {
       }
       actionSub.push({ label: `${cat} (${list.length})`, submenu: sub });
     }
+  } else if (activePet && /phrolova-violin/i.test(activePet.id)) {
+    actionSub = [
+      { label: '🎻 拉小提琴演奏', click: () => brain.triggerSpriteAction('review', performance.now() / 1000, '🎻 弦声响起…听一曲找找灵感吧~') },
+      { label: '👋 优雅挥手', click: () => brain.triggerSpriteAction('wave', performance.now() / 1000, '你好，我会安静陪在你桌边。') },
+      { label: '✨ 轻盈跃动', click: () => brain.triggerSpriteAction('jump', performance.now() / 1000, '偶尔也要放松一下哦~') },
+      { label: '🌺 彼岸花指挥', click: () => brain.triggerSpriteAction('work', performance.now() / 1000, '指挥彼岸花与代码一起奏响节拍~') },
+      { label: '💧 落泪委屈', click: () => brain.triggerSpriteAction('fail', performance.now() / 1000, '别碰绷带那边…会有点疼的。') },
+      { label: '🥀 静默守候', click: () => brain.triggerSpriteAction('wait', performance.now() / 1000, '乐章暂歇，静静等你…') },
+      { type: 'separator' },
+      { label: '💫 试试转晕星星', click: () => brain.onDizzy(performance.now() / 1000) },
+    ];
+  } else if (activePet && /phrolova|nuonuo/i.test(activePet.id)) {
+    actionSub = [
+      { label: '💻 抱电脑敲代码', click: () => brain.triggerSpriteAction('work', performance.now() / 1000, '糯糯抱好小电脑，陪你一起敲代码~') },
+      { label: '👋 开心打招呼', click: () => brain.triggerSpriteAction('wave', performance.now() / 1000, '嗨呀~ 今天也一起加油吧！') },
+      { label: '😳 害羞脸红', click: () => brain.triggerSpriteAction('jump', performance.now() / 1000, '呜哇…突然靠近会害羞的啦…') },
+      { label: '😭 捂嘴哭哭', click: () => brain.triggerSpriteAction('fail', performance.now() / 1000, '呜呜…糯糯受委屈啦…') },
+      { label: '🔍 认真检查思考', click: () => brain.triggerSpriteAction('review', performance.now() / 1000, '嗯…糯糯帮你仔细检查一下~') },
+      { label: '🎀 安静等待', click: () => brain.triggerSpriteAction('wait', performance.now() / 1000, '糯糯乖乖等你回来哦…') },
+      { type: 'separator' },
+      { label: '💫 试试转晕星星', click: () => brain.onDizzy(performance.now() / 1000) },
+    ];
   } else {
     actionSub = [
       { label: '👋 元气挥手', click: () => brain.triggerSpriteAction('wave', performance.now() / 1000, '嘿嘿，你好呀~') },
