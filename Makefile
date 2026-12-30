@@ -49,6 +49,11 @@ release: .build/PawPet-universal .build/AppIcon.icns Info.plist
 	cp Info.plist .build/Release/PawPet.app/Contents/
 	cp .build/AppIcon.icns .build/Release/PawPet.app/Contents/Resources/
 	if [ -d "$(LOCAL_DAFEIYU)" ]; then /usr/bin/ditto --norsrc "$(LOCAL_DAFEIYU)" .build/Release/PawPet.app/Contents/Resources/pets/dsh-dafeiyu; fi
+	for p in jiyi hachiware usagi momonga shisa kurimanju tashi na-haizi goblin; do \
+		if [ -d "$(HOME)/Library/Application Support/PawPet/pets/$$p" ]; then \
+			/usr/bin/ditto --norsrc "$(HOME)/Library/Application Support/PawPet/pets/$$p" ".build/Release/PawPet.app/Contents/Resources/pets/$$p"; \
+		fi; \
+	done
 	codesign --force --deep --sign - --timestamp=none .build/Release/PawPet.app
 	codesign --verify --strict .build/Release/PawPet.app
 	/usr/bin/ditto -c -k --norsrc --keepParent .build/Release/PawPet.app dist/PawPet-v$(VERSION)-macOS-Universal.zip

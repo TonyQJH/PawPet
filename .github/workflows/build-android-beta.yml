@@ -68,6 +68,17 @@ jobs:
           echo "Total bundled Android WebM animations: $COUNT"
           if [ "$COUNT" -lt 175 ]; then echo "Too few animations: $COUNT"; exit 1; fi
 
+          echo "Downloading Chiikawa friends (9 characters from Lelecolele/pet_chiikawa)..."
+          CHIIKAWA_IDS=(jiyi hachiware usagi momonga shisa kurimanju tashi na-haizi goblin)
+          for pid in "${CHIIKAWA_IDS[@]}"; do
+            PDIR="android/app/src/main/assets/pets/$pid"
+            mkdir -p "$PDIR"
+            curl -fsSL --max-time 25 -o "$PDIR/pet.json" "https://raw.githubusercontent.com/Lelecolele/pet_chiikawa/main/pets/${pid}/pet.json"
+            curl -fsSL --max-time 25 -o "$PDIR/spritesheet.webp" "https://raw.githubusercontent.com/Lelecolele/pet_chiikawa/main/pets/${pid}/spritesheet.webp"
+            curl -fsSL --max-time 25 -o "$PDIR/preview.png" "https://raw.githubusercontent.com/Lelecolele/pet_chiikawa/main/previews/${pid}.png" || true
+            echo "  OK: chiikawa/$pid"
+          done
+
       - name: Generate Beta Signing Keystore
         working-directory: android/app
         run: |

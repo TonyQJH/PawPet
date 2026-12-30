@@ -24,6 +24,7 @@ import org.json.JSONObject
 class MainActivity : AppCompatActivity() {
 
     private lateinit var prefs: PetPrefs
+    private lateinit var allPets: List<PetInfo>
     private lateinit var allClips: List<ClipItem>
     private lateinit var webView: WebView
 
@@ -33,6 +34,7 @@ class MainActivity : AppCompatActivity() {
         window.statusBarColor = Color.parseColor("#E9F2FF")
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = true
         prefs = PetPrefs(this)
+        allPets = PetPrefs.discoverPets(this)
         allClips = PetPrefs.discoverClips(this)
 
         webView = WebView(this).apply {
@@ -86,6 +88,7 @@ class MainActivity : AppCompatActivity() {
                 ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
             return JSONObject().apply {
                 put("running", PetOverlayService.isRunning)
+                put("selectedPetId", prefs.selectedPetId)
                 put("days", prefs.companionDays)
                 put("pats", prefs.totalPats)
                 put("feeds", prefs.totalFeeds)
@@ -103,6 +106,41 @@ class MainActivity : AppCompatActivity() {
                 put("shakeDizzy", prefs.shakeDizzyEnabled)
                 put("bubbles", prefs.bubblesEnabled)
             }.toString()
+        }
+
+        @JavascriptInterface
+        fun getPetsJson(): String {
+            val arr = JSONArray()
+            for (p in allPets) {
+                arr.put(JSONObject().apply {
+                    put("id", p.id)
+                    put("displayName", p.displayName)
+                    put("group", p.group)
+                    put("kind", p.kind)
+                    put("preview", p.previewRelPath)
+                })
+            }
+            return arr.toString()
+        }
+
+        @JavascriptInterface
+        fun selectPet(id: String) = runOnUiThread {
+            prefs.selectedPetId = id
+            if (PetOverlayService.isRunning) {
+                startService(Intent(this@MainActivity, PetOverlayService::class.java).setAction(PetOverlayService.ACTION_SELECT_PET))
+            }
+            refreshUI()
+        }
+
+        @JavascriptInterface
+        fun playSpriteAction(act: String) = runOnUiThread {
+            requireRunning {
+                val i = Intent(this@MainActivity, PetOverlayService::class.java).apply {
+                    action = PetOverlayService.ACTION_PLAY_SPRITE
+                    putExtra(PetOverlayService.EXTRA_CLIP_ID, act)
+                }
+                startService(i)
+            }
         }
 
         @JavascriptInterface
