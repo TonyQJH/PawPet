@@ -371,9 +371,10 @@ final class PetApp: NSObject, NSApplicationDelegate {
 
     private func refreshWeather(announce: Bool) {
         guard prefs.weatherReactionEnabled, !weatherInFlight else { return }
+        let city = prefs.weatherCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !city.isEmpty else { return }
         weatherInFlight = true
         lastWeatherDate = Date()
-        let city = prefs.weatherCity
         WeatherMonitor.fetch(city: city) { [weak self] snapshot in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -398,7 +399,9 @@ final class PetApp: NSObject, NSApplicationDelegate {
     }
 
     private func pollSensorsIfNeeded(now: TimeInterval) {
-        if prefs.weatherReactionEnabled && Date().timeIntervalSince(lastWeatherDate) >= 1800 {
+        if prefs.weatherReactionEnabled,
+           !prefs.weatherCity.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           Date().timeIntervalSince(lastWeatherDate) >= 1800 {
             refreshWeather(announce: false)
         }
         guard now - lastSensorPoll >= 2.0 else { return }
@@ -788,7 +791,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
         periodInfo.isEnabled = false
         smartMenu.addItem(periodInfo)
 
-        let weatherSummary = brain.currentWeather?.summaryLabel ?? (prefs.weatherCity.isEmpty ? "自动获取中…" : prefs.weatherCity)
+        let weatherSummary = brain.currentWeather?.summaryLabel ?? (prefs.weatherCity.isEmpty ? "请先设置城市" : prefs.weatherCity)
         let weatherInfo = NSMenuItem(title: "当前天气：\(weatherSummary)", action: nil, keyEquivalent: "")
         weatherInfo.isEnabled = false
         smartMenu.addItem(weatherInfo)
@@ -1016,15 +1019,24 @@ final class PetApp: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = "设置天气城市"
-        alert.informativeText = "输入城市名（如 深圳、北京、Shanghai）；留空则自动按网络定位。"
+        alert.informativeText = "输入城市名（如 深圳、北京、Shanghai）。天气会按这个城市向公开接口查询，不会自动定位。"
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
         field.stringValue = prefs.weatherCity
-        field.placeholderString = "留空自动定位"
+        field.placeholderString = "例如 深圳"
         alert.accessoryView = field
         alert.addButton(withTitle: "确定")
         alert.addButton(withTitle: "取消")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        prefs.weatherCity = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let city = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !city.isEmpty else {
+            let tip = NSAlert()
+            tip.messageText = "请输入城市名"
+            tip.informativeText = "例如：深圳、北京、Shanghai"
+            tip.addButton(withTitle: "好")
+            tip.runModal()
+            return
+        }
+        prefs.weatherCity = city
         store.save(prefs)
         refreshWeather(announce: true)
         rebuildStatusMenu()

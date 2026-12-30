@@ -25,8 +25,8 @@
 </head>
 <body>
   <h3>设置天气城市</h3>
-  <p>输入城市名（如 深圳、北京、Shanghai）；留空则自动定位。</p>
-  <input id="city" type="text" placeholder="留空自动定位" autofocus>
+  <p>输入城市名（如 深圳、北京、Shanghai）。天气按这个城市查询，不会自动定位。</p>
+  <input id="city" type="text" placeholder="例如 深圳" autofocus>
   <div class="row">
     <button id="cancel">取消</button>
     <button id="ok" class="primary">确定</button>
@@ -34,10 +34,15 @@
   <script>
     const input = document.getElementById('city');
     window.cityPrompt.onInit((val) => { input.value = val || ''; input.select(); });
-    document.getElementById('ok').onclick = () => window.cityPrompt.submit(input.value);
+    const submitCity = () => {
+      const city = (input.value || '').trim();
+      if (!city) { input.focus(); return; }
+      window.cityPrompt.submit(city);
+    };
+    document.getElementById('ok').onclick = submitCity;
     document.getElementById('cancel').onclick = () => window.cityPrompt.cancel();
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') window.cityPrompt.submit(input.value);
+      if (e.key === 'Enter') submitCity();
       if (e.key === 'Escape') window.cityPrompt.cancel();
     });
   </script>

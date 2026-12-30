@@ -29,7 +29,6 @@ const SIZES = {
 };
 
 const PRESET_CITIES = [
-  { label: '自动定位', value: '' },
   { label: '深圳', value: '深圳' },
   { label: '北京', value: '北京' },
   { label: '上海', value: '上海' },
@@ -286,10 +285,11 @@ function saveOrigin() {
 
 function fetchWeather(announce) {
   if (!prefs.weatherReactionEnabled || weatherInFlight) return;
+  const city = (prefs.weatherCity || '').trim();
+  if (!city) return;
   weatherInFlight = true;
   lastWeatherTime = Date.now();
-  const city = (prefs.weatherCity || '').trim();
-  const url = city ? `https://wttr.in/${encodeURIComponent(city)}?format=j1` : 'https://wttr.in/?format=j1';
+  const url = `https://wttr.in/${encodeURIComponent(city)}?format=j1`;
   const req = https.get(url, { headers: { 'User-Agent': 'curl/8.0' }, timeout: 8000 }, (res) => {
     let body = '';
     res.on('data', chunk => { body += chunk; });
@@ -457,7 +457,7 @@ function buildMenuTemplate() {
     ];
   }
 
-  const weatherSummary = (brain.currentWeather && brain.currentWeather.summaryLabel) || (prefs.weatherCity || '自动获取中…');
+  const weatherSummary = (brain.currentWeather && brain.currentWeather.summaryLabel) || (prefs.weatherCity || '请先设置城市');
   const petTitle = (activePet && activePet.displayName) || '未加载宠物';
   const hasFeed = Boolean(activePet && activePet.hasSnackFeeding);
   const statText = hasFeed ? `摸 ${prefs.totalPats} · 喂 ${prefs.totalFeeds}` : `摸摸 ${prefs.totalPats} 次`;
@@ -654,7 +654,7 @@ async function pollSensorsAsync(now) {
     }
 
     // 2) Weather (30-min wall clock)
-    if (prefs.weatherReactionEnabled && Date.now() - lastWeatherTime >= 1800000) {
+    if (prefs.weatherReactionEnabled && (prefs.weatherCity || '').trim() && Date.now() - lastWeatherTime >= 1800000) {
       fetchWeather(false);
     }
 
@@ -902,7 +902,9 @@ ipcMain.on('pet-context-menu', () => {
 });
 
 ipcMain.on('city-prompt-submit', (_ev, val) => {
-  prefs.weatherCity = String(val || '').trim();
+  const city = String(val || '').trim();
+  if (!city) return;
+  prefs.weatherCity = city;
   savePrefs();
   if (cityWin && !cityWin.isDestroyed()) cityWin.close();
   fetchWeather(true);

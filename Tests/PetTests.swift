@@ -303,6 +303,9 @@ enum PetTests {
         let sampleJSON = #"{"current_condition":[{"weatherCode":"353","temp_C":"24","windspeedKmph":"12","weatherDesc":[{"value":"Light rain"}]}],"nearest_area":[{"areaName":[{"value":"Shenzhen"}]}]}"#
         let snap = WeatherMonitor.parseWttrJSON(sampleJSON.data(using: .utf8)!)!
         precondition(snap.city == "Shenzhen" && snap.kind == .rain && snap.tempC == 24)
+        precondition(WeatherMonitor.requestURL(for: "") == nil)
+        precondition(WeatherMonitor.requestURL(for: "   ") == nil)
+        precondition(WeatherMonitor.requestURL(for: "深圳")?.absoluteString.contains("wttr.in/") == true)
         precondition(WeatherMonitor.classify(wwoCode: 338, windKmph: 10) == .snow)
         precondition(WeatherMonitor.classify(wwoCode: 116, windKmph: 35) == .wind)
         precondition(WeatherMonitor.classify(wwoCode: 113, windKmph: 8) == .clear)

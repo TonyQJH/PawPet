@@ -529,11 +529,17 @@ enum WeatherMonitor {
         )
     }
 
+    static func requestURL(for city: String) -> URL? {
+        let trimmed = city.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        guard !encoded.isEmpty else { return nil }
+        return URL(string: "https://wttr.in/\(encoded)?format=j1")
+    }
+
     static func fetch(city: String, completion: @escaping @Sendable (WeatherSnapshot?) -> Void) {
         let trimmed = city.trimmingCharacters(in: .whitespacesAndNewlines)
-        let encoded = trimmed.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
-        let urlString = encoded.isEmpty ? "https://wttr.in/?format=j1" : "https://wttr.in/\(encoded)?format=j1"
-        guard let url = URL(string: urlString) else { completion(nil); return }
+        guard let url = requestURL(for: trimmed) else { completion(nil); return }
 
         var req = URLRequest(url: url, timeoutInterval: 8.0)
         req.setValue("curl/8.0", forHTTPHeaderField: "User-Agent")

@@ -282,13 +282,12 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun setWeatherCity(city: String) = runOnUiThread {
             val cleaned = city.trim()
-            prefs.weatherCity = cleaned
             if (cleaned.isEmpty()) {
-                prefs.lastWeatherSummary = ""
-                syncIfRunning()
+                Toast.makeText(this@MainActivity, "请输入城市名，例如 深圳", Toast.LENGTH_SHORT).show()
                 refreshUI()
                 return@runOnUiThread
             }
+            prefs.weatherCity = cleaned
             prefs.lastWeatherSummary = "正在查询 $cleaned 天气…"
             refreshUI()
             WeatherFetcher.fetch(cleaned) { res ->
