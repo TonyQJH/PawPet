@@ -36,10 +36,10 @@
 
 ## 📦 下载与安装
 
-前往本仓库的 [**Releases 页面**](https://github.com/TonyQJH/PawPet/releases) 下载对应系统的 `.zip` 包（均已内置大肥鱼高清动作，开箱即用）：
+前往本仓库的 [**Releases 页面**](https://github.com/TonyQJH/PawPet/releases) 或使用下面对应平台的下载链接。v1.0.1 仅修复 macOS 右键菜单，Windows 和 Android 仍使用 v1.0.0 测试版。
 
 ### macOS（无需 `.dmg`，直接拖进应用程序）
-1. 下载 **`PawPet-v1.0.0-macOS-Universal.zip`** 并双击解压，得到 **`PawPet.app`**。
+1. 下载 [**`PawPet-v1.0.1-macOS-Universal.zip`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.1/PawPet-v1.0.1-macOS-Universal.zip) 并双击解压，得到 **`PawPet.app`**。升级时请先从菜单栏退出旧版。
 2. 直接把 **`PawPet.app`** 拖进 **「应用程序」(`/Applications`)** 文件夹。
 3. 双击打开即可在桌面与顶部菜单栏看到大肥鱼 🐟！右键或菜单栏可「设置天气城市」，填写如「深圳」后才会查询天气。
 
@@ -51,14 +51,14 @@
 ### Windows（🧪 Beta 尝鲜版 · 暂不保障可用性）
 > ⚠️ **免责说明**：Windows 版为云端 CI 自动编译打包的 **Beta 测试版**，作者本地没有 Windows 实机环境，**无法保证在你的电脑上 100% 正常运行**（如遇透明边框、杀软误报或闪退欢迎提 Issue 帮我们一起完善！）。
 
-1. 下载 **`PawPet-v1.0.0-Windows-Beta-x64.zip`** 并解压到任意文件夹（免安装、绿色便携）。
+1. 下载 [**`PawPet-v1.0.0-Windows-Beta-x64.zip`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.0/PawPet-v1.0.0-Windows-Beta-x64.zip) 并解压到任意文件夹（免安装、绿色便携）。
 2. 双击文件夹里的 **`PawPet.exe`** 运行（如 Windows SmartScreen 弹窗，点「更多信息 → 仍要运行」）。
 3. 右键桌宠或点击右下角系统托盘图标 🐟 即可切换动作、开启逗鱼模式、设置天气城市或退出。天气需先手动填写城市，不会自动定位。
 
 ### Android（🧪 Beta 尝鲜版 · 全局悬浮窗 · 需实机测试）
 > ⚠️ **免责说明**：Android 版为云端 CI 自动编译签名的 **Beta 测试版**（支持 Android 8.0–15），**暂不保障在所有安卓机型与定制 ROM 上完美运行**，欢迎安装尝鲜并在 Issues 反馈体验！
 
-1. 在手机上下载 **`PawPet-v1.0.0-Android-Beta.apk`** 直接安装（系统提示未知来源时点允许安装）。
+1. 在手机上下载 [**`PawPet-v1.0.0-Android-Beta.apk`**](https://github.com/TonyQJH/PawPet/releases/download/v1.0.0/PawPet-v1.0.0-Android-Beta.apk) 直接安装（系统提示未知来源时点允许安装）。
 2. 打开 **「PawPet 大肥鱼」** App，按界面提示点一下开启 **「悬浮窗权限」**（和推荐的「通知权限 / 忽略电池优化」防国产手机杀后台）。
 3. 点 **「🐟 开启桌面大肥鱼」**，大肥鱼就会常驻在微信、桌面和所有 App 的最上层陪你玩啦！（长按桌宠可随时回到设置页与 183 动作库；拖到屏幕左右边边可半隐藏探头偷看；摇一摇手机还会把她摇晕冒星星！）
 4. 打开设置页，在 **「🌦 城市天气联动」** 里点选城市（如「深圳」）或手动输入后点 **「查询保存」**。手机端不会自动定位，选好城市后才会显示当地天气。
@@ -73,6 +73,7 @@
 git clone https://github.com/TonyQJH/PawPet.git
 cd PawPet
 make test      # 运行全量单元测试
+make test-menu # 在已登录的 Mac 桌面逐屏检查右键、Control 点按及菜单不可见时的恢复
 make install   # 编译并安装到 /Applications/PawPet.app
 ```
 

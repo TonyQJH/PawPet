@@ -1,10 +1,25 @@
 import AppKit
 import UniformTypeIdentifiers
 
-private final class PetStagePanel: NSPanel {
+final class PetStagePanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
+
+    convenience init(petView: PetView) {
+        self.init(contentRect: NSRect(origin: .zero, size: PetPreferences.Size.medium.canvasSize),
+                  styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isReleasedWhenClosed = false
+        isExcludedFromWindowsMenu = true
+        isMovable = false
+        level = .floating
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        contentView = petView
+    }
 }
 
 @MainActor
@@ -43,21 +58,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
     private var frameElapsed: TimeInterval = 0
 
     override init() {
-        panel = PetStagePanel(
-            contentRect: NSRect(x: 0, y: 0, width: 252, height: 170),
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered, defer: false
-        )
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = false
-        panel.hidesOnDeactivate = false
-        panel.isReleasedWhenClosed = false
-        panel.isExcludedFromWindowsMenu = true
-        panel.isMovable = false
-        panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        panel.contentView = petView
+        panel = PetStagePanel(petView: petView)
         super.init()
     }
 

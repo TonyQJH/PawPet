@@ -22,14 +22,11 @@ final class PetView: NSView {
     var onDragEnd: (() -> Void)?
     var onFileDrop: ((DroppedItemInfo) -> Void)?
     var onContextMenu: (() -> NSMenu)?
+    private let menuRecovery = PetMenuRecovery()
+    private var contextAnchor: NSPoint?
 
-    // Unified single-layer renderer!
-    // BOTH WebP sequences/spritesheets AND hardware-decoded HEVC-with-Alpha .mov frames
-    // render as real alpha CGImages directly into `spriteLayer.contents`.
-    // Result:
-    //  1) 100% native macOS per-pixel alpha hit-testing (right-click & left-click ALWAYS hit visible pixels,
-    //     transparent outer margins ALWAYS pass through — zero AVPlayerLayer click-through holes!)
-    //  2) Zero flash on click or video switch (holds previous frame until new frame is decoded, then swaps atomically!)
+    // Keep one alpha-backed layer for both still and video frames, including
+    // during transitions. Window hit testing and menu presentation are separate.
     private let shadowLayer = CAShapeLayer()
     private let spriteLayer = CALayer()
     private let fxView: FXOverlayView
@@ -452,26 +449,33 @@ final class PetView: NSView {
         fxView.step(dt: dt, now: now)
     }
 
-    // MARK: - Mouse & Context Menu (100% native per-pixel alpha hit-test!)
+    // MARK: - Mouse & Context Menu
 
-    private func showContextMenu(with event: NSEvent) {
-        guard let menu = onContextMenu?() else { return }
-        let local = convert(event.locationInWindow, from: nil)
-        NSApp.activate(ignoringOtherApps: true)
-        menu.popUp(positioning: nil, at: local, in: self)
-    }
-
+    // NSView routes secondary clicks to the native contextual menu. Capture
+    // the original click here: willOpenMenu can receive a different NSEvent.
     override func menu(for event: NSEvent) -> NSMenu? {
-        onContextMenu?()
+        contextAnchor = event.window?.convertPoint(toScreen: event.locationInWindow) ?? event.locationInWindow
+        return onContextMenu?()
     }
 
-    override func rightMouseDown(with event: NSEvent) {
-        showContextMenu(with: event)
+    override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
+        super.willOpenMenu(menu, with: event)
+        guard let contextAnchor else { return }
+        menuRecovery.opened(menu, at: contextAnchor)
+    }
+
+    override func didCloseMenu(_ menu: NSMenu, with event: NSEvent?) {
+        super.didCloseMenu(menu, with: event)
+        contextAnchor = nil
+        menuRecovery.closed(menu, owner: window)
     }
 
     override func mouseDown(with event: NSEvent) {
         if event.modifierFlags.contains(.control) {
-            showContextMenu(with: event)
+            // Some input devices deliver Control-click as a plain left down.
+            if let menu = menu(for: event) {
+                NSMenu.popUpContextMenu(menu, with: event, for: self)
+            }
             return
         }
         mouseDownScreen = NSEvent.mouseLocation
@@ -504,6 +508,8 @@ final class PetView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
+        // Control may already have been released when the menu closes.
+        guard mouseDownScreen != nil else { return }
         if event.modifierFlags.contains(.control) && !dragMoved {
             mouseDownScreen = nil
             windowStartOrigin = nil

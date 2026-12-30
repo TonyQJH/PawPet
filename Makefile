@@ -1,12 +1,12 @@
 APP := .build/PawPet.app
 CONTENTS := $(APP)/Contents
 ARCH := $(shell uname -m)
-VERSION := 1.0.0
+VERSION := $(shell plutil -extract CFBundleShortVersionString raw -o - Info.plist)
 SOURCES := $(wildcard Sources/*.swift)
 SWIFTC := xcrun swiftc -parse-as-library -swift-version 5
 LOCAL_DAFEIYU := $(HOME)/Library/Application Support/PawPet/pets/dsh-dafeiyu
 
-.PHONY: app install release test clean
+.PHONY: app install release test test-menu clean
 
 .build/PawPet-$(ARCH): $(SOURCES) Makefile
 	mkdir -p .build
@@ -43,7 +43,7 @@ install: app
 
 # Self-contained drag-to-Applications .zip release (Universal arm64 + x86_64, bundled 183-action 大肥鱼!)
 release: .build/PawPet-universal .build/AppIcon.icns Info.plist
-	rm -rf dist .build/Release
+	rm -rf .build/Release
 	mkdir -p dist .build/Release/PawPet.app/Contents/MacOS .build/Release/PawPet.app/Contents/Resources/pets
 	cp .build/PawPet-universal .build/Release/PawPet.app/Contents/MacOS/PawPet
 	cp Info.plist .build/Release/PawPet.app/Contents/
@@ -67,6 +67,13 @@ release: .build/PawPet-universal .build/AppIcon.icns Info.plist
 test: .build/tests
 	plutil -lint Info.plist
 	.build/tests
+
+.build/menu-tests: $(filter-out Sources/main.swift,$(SOURCES)) Tests/PetMenuTests.swift Makefile
+	mkdir -p .build
+	$(SWIFTC) -target $(ARCH)-apple-macosx13.0 $(filter %.swift,$^) -o $@
+
+test-menu: .build/menu-tests
+	.build/menu-tests
 
 clean:
 	rm -rf .build dist
