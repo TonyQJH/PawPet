@@ -71,6 +71,11 @@ let cityWin = null;
 let tray = null;
 let brain = null;
 let videoReady = false;
+let rendererReady = false;
+let cursorInWindow = false;
+let lastCursorPoll = 0;
+let activeMenu = null;
+let dragGeneration = 0;
 
 const spin = new SpinDetector();
 const chimeMonitor = new ChimeMonitor();
@@ -129,6 +134,7 @@ function reloadCatalog() {
 function selectPet(id, announce) {
   const entry = catalog.find(p => p.id === id) || catalog[0];
   if (!entry) return;
+  resetPointer();
   const now = performance.now() / 1000;
   stopTeaserSilently(now);
   activePet = entry;
@@ -151,7 +157,7 @@ function displayForBounds(bounds) {
 }
 
 function clampToWorkArea() {
-  if (!mainWin || edgePeek) return;
+  if (!mainWin || mainWin.isDestroyed() || edgePeek) return;
   const b = mainWin.getBounds();
   const wa = displayForBounds(b).workArea;
   const x = Math.round(Math.max(wa.x + 4, Math.min(wa.x + wa.width - b.width - 4, b.x)));
@@ -196,10 +202,10 @@ function dockOnto(win, keepCurrentX, now) {
   rebuildTrayMenu();
 }
 
-async function trySnapToWindowTopBar(now) {
+async function trySnapToWindowTopBar(now, generation) {
   if (!prefs.windowDockingEnabled || !mainWin) return false;
   const wins = await listVisibleWindowsDip();
-  if (!wins.length) return false;
+  if (!wins.length || generation !== dragGeneration || !prefs.windowDockingEnabled) return false;
   const workAreas = screen.getAllDisplays().map(d => d.workArea);
   const cand = WindowDockMonitor.findSnapCandidate(mainWin.getBounds(), wins, workAreas);
   if (!cand) return false;
@@ -624,6 +630,31 @@ function rebuildTrayMenu() {
   if (tray) tray.setContextMenu(Menu.buildFromTemplate(buildMenuTemplate()));
 }
 
+// Electron forwards mouse *movement* through a click-through window, but the
+// cursor need not move when the pet walks, docks or reappears underneath it.
+// Both native coordinates are in DIPs, including on negative-origin displays.
+function syncCursor(force = false) {
+  if (!rendererReady || !prefs.visible || brain.isDragging || activeMenu || mainWin.isDestroyed()) return;
+  const bounds = mainWin.getContentBounds();
+  const pt = screen.getCursorScreenPoint();
+  const x = (pt.x - bounds.x) / bounds.width;
+  const y = (pt.y - bounds.y) / bounds.height;
+  const inside = x >= 0 && x < 1 && y >= 0 && y < 1;
+  if (inside || cursorInWindow || force) mainWin.webContents.send('pet-cursor', inside ? { x, y } : null);
+  cursorInWindow = inside;
+}
+
+function resetPointer() {
+  ++dragGeneration;
+  if (brain.isDragging) {
+    spin.reset();
+    brain.onDragEnd(performance.now() / 1000);
+    clampToWorkArea();
+  }
+  if (rendererReady && !mainWin.isDestroyed()) mainWin.webContents.send('reset-pointer');
+  cursorInWindow = false;
+}
+
 function createWindow() {
   const sz = SIZES[prefs.size] || SIZES.medium;
   const primary = screen.getPrimaryDisplay().workArea;
@@ -639,6 +670,31 @@ function createWindow() {
   });
   mainWin.setAlwaysOnTop(prefs.alwaysOnTop, 'screen-saver');
   mainWin.setIgnoreMouseEvents(true, { forward: true });
+  mainWin.webContents.on('did-start-loading', () => {
+    rendererReady = false;
+    resetPointer();
+    mainWin.setIgnoreMouseEvents(true, { forward: true });
+  });
+  mainWin.webContents.on('did-finish-load', () => {
+    rendererReady = true;
+    lastSentRenderKey = '';
+    syncCursor(true);
+  });
+  mainWin.on('move', () => syncCursor());
+  mainWin.on('resize', () => syncCursor(true));
+  mainWin.on('show', () => syncCursor(true));
+  mainWin.on('hide', resetPointer);
+  mainWin.on('blur', resetPointer);
+  powerMonitor.on('resume', () => { resetPointer(); syncCursor(true); });
+  screen.on('display-metrics-changed', () => syncCursor(true));
+  screen.on('display-removed', () => {
+    resetPointer();
+    edgePeek = null;
+    isHoveringPeek = false;
+    brain.dockedEdge = null;
+    clampToWorkArea();
+    syncCursor(true);
+  });
   mainWin.loadFile(path.join(__dirname, 'index.html'));
   clampToWorkArea();
 }
@@ -689,6 +745,7 @@ async function pollDockedWindowAsync(now) {
   try {
     const prev = dockedWindow;
     const wins = await listVisibleWindowsDip();
+    if (prev !== dockedWindow || brain.isDragging) return;
     const workAreas = screen.getAllDisplays().map(d => d.workArea);
     const b = mainWin.getBounds();
     const updated = WindowDockMonitor.refresh(prev.hwnd, b, wins, workAreas);
@@ -714,10 +771,15 @@ async function pollDockedWindowAsync(now) {
 }
 
 function stepLoop() {
-  if (!mainWin || mainWin.isDestroyed() || !prefs.visible) return;
+  if (!rendererReady || mainWin.isDestroyed() || !prefs.visible || activeMenu) return;
   const now = performance.now() / 1000;
   const dt = Math.min(0.05, Math.max(0.001, now - lastTick));
   lastTick = now;
+
+  if (now - lastCursorPoll >= 0.1) {
+    lastCursorPoll = now;
+    syncCursor();
+  }
 
   if (now - lastSensorPoll >= 2.0) {
     lastSensorPoll = now;
@@ -834,7 +896,9 @@ function stepLoop() {
 
 // IPC bindings
 ipcMain.on('set-ignore-mouse', (_ev, ignore) => {
-  if (mainWin && !mainWin.isDestroyed()) mainWin.setIgnoreMouseEvents(!!ignore, { forward: true });
+  if (!mainWin || mainWin.isDestroyed()) return;
+  if (!ignore) cursorInWindow = true;
+  mainWin.setIgnoreMouseEvents(!!ignore, { forward: true });
 });
 ipcMain.on('video-ready', (_ev, ready) => { videoReady = !!ready; });
 
@@ -859,6 +923,8 @@ ipcMain.on('pet-hover', (_ev, hovering) => {
 });
 
 ipcMain.on('pet-drag-start', () => {
+  if (!prefs.visible || brain.isDragging || activeMenu) return;
+  ++dragGeneration;
   const now = performance.now() / 1000;
   if (edgePeek) { edgePeek = null; isHoveringPeek = false; rebuildTrayMenu(); }
   if (dockedWindow) { dockedWindow = null; brain.isDocked = false; rebuildTrayMenu(); }
@@ -869,7 +935,7 @@ ipcMain.on('pet-drag-start', () => {
 });
 
 ipcMain.on('pet-drag-move', (_ev, { dx, dy }) => {
-  if (!mainWin) return;
+  if (!mainWin || !brain.isDragging) return;
   const now = performance.now() / 1000;
   const b = mainWin.getBounds();
   mainWin.setBounds({ x: Math.round(b.x + dx), y: Math.round(b.y + dy), width: b.width, height: b.height });
@@ -878,14 +944,18 @@ ipcMain.on('pet-drag-move', (_ev, { dx, dy }) => {
   if (spin.push(dragRelX, dragRelY, now)) brain.onDizzy(now);
 });
 
-ipcMain.on('pet-drag-end', async () => {
+ipcMain.on('pet-drag-end', async (_ev, cancelled) => {
+  if (!brain.isDragging) return;
+  const generation = dragGeneration;
   const now = performance.now() / 1000;
   spin.reset();
   brain.onDragEnd(now);
-  const snappedWindow = await trySnapToWindowTopBar(now);
-  if (!snappedWindow && !tryEdgePeek(now)) {
+  const snappedWindow = !cancelled && await trySnapToWindowTopBar(now, generation);
+  if (generation !== dragGeneration) return;
+  if (!snappedWindow && (cancelled || !tryEdgePeek(now))) {
     clampToWorkArea();
   }
+  syncCursor(true);
   saveOrigin();
   rebuildTrayMenu();
 });
@@ -897,8 +967,25 @@ ipcMain.on('pet-file-drop', (_ev, { name, sizeBytes }) => {
   mainWin.webContents.send('fx-event', { hearts: 4, squash: true });
 });
 
-ipcMain.on('pet-context-menu', () => {
-  Menu.buildFromTemplate(buildMenuTemplate()).popup({ window: mainWin });
+ipcMain.on('pet-context-menu', (event) => {
+  if (!rendererReady || activeMenu || !prefs.visible || mainWin.isDestroyed() ||
+      event.sender !== mainWin.webContents) return;
+  const { x, y } = screen.getCursorScreenPoint();
+  const menu = Menu.buildFromTemplate(buildMenuTemplate());
+  activeMenu = menu;
+  const closed = () => {
+    if (activeMenu !== menu) return;
+    activeMenu = null;
+    syncCursor(true);
+  };
+  menu.once('menu-will-close', closed);
+  try {
+    menu.popup({ window: mainWin, x, y, callback: closed });
+  } catch (error) {
+    closed();
+    console.warn('Pet menu unavailable:', error.message);
+    tray?.popUpContextMenu();
+  }
 });
 
 ipcMain.on('city-prompt-submit', (_ev, val) => {

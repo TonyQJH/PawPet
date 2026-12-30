@@ -42,13 +42,10 @@ let isSleeping = false;
 let isGrooving = false;
 let isAirborne = false;
 let dragTilt = 0;
-let fileHovering = false;
 let squashStart = -10;
 let squashX = 1, squashY = 1;
 let hearts = [];
 let bubbleTimer = null;
-let ignoringMouse = true;
-let pointerInsideHit = false;
 
 function resizeFX() {
   const dpr = window.devicePixelRatio || 1;
@@ -61,31 +58,14 @@ function resizeFX() {
 window.addEventListener('resize', resizeFX);
 resizeFX();
 
-function setMouseIgnore(ignore) {
-  if (ignoringMouse === ignore) return;
-  ignoringMouse = ignore;
-  window.pawpet.setIgnoreMouse(ignore);
+function displayedMedia() {
+  if (renderMode === 'spritesheet') return spriteSheetImg ? spriteCanvas : null;
+  if (currentVideoURL && videoEl.style.opacity === '1' && videoEl.readyState >= 2) return videoEl;
+  return coverEl.complete && coverEl.naturalWidth ? coverEl : null;
 }
 
-window.addEventListener('pointermove', (e) => {
-  if (dragging) return;
-  const r = hitEl.getBoundingClientRect();
-  const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-  if (inside !== pointerInsideHit) {
-    pointerInsideHit = inside;
-    window.pawpet.hoverChanged(inside);
-  }
-  setMouseIgnore(!inside);
-});
-
-window.addEventListener('pointerleave', () => {
-  if (!dragging) {
-    if (pointerInsideHit) {
-      pointerInsideHit = false;
-      window.pawpet.hoverChanged(false);
-    }
-    setMouseIgnore(true);
-  }
+const input = bindPetInput(hitEl, createPetHitTest(petBox, displayedMedia), window.pawpet, dx => {
+  dragTilt = dragTilt * 0.65 + Math.max(-0.14, Math.min(0.14, dx * 0.009)) * 0.35;
 });
 
 function stopVideo() {
@@ -178,8 +158,6 @@ window.pawpet.onRenderState((st) => {
   isSleeping = !!st.isSleeping;
   isGrooving = !!st.isGrooving;
   isAirborne = !!st.isAirborne;
-  shadowEl.style.opacity = (dragging || isAirborne || peekEdge) ? '0' : '1';
-
   if (renderMode === 'spritesheet') {
     stopVideo();
     coverEl.style.opacity = '0';
@@ -238,73 +216,11 @@ function spawnHearts(count, now) {
   }
 }
 
-let dragging = false;
-let downScreenX = 0, downScreenY = 0;
-let lastScreenX = 0, lastScreenY = 0;
-let dragMoved = false;
-
-function classifyZone(clientX, clientY) {
-  const r = hitEl.getBoundingClientRect();
-  let nx = (clientX - r.left) / Math.max(1, r.width);
-  const nyFromTop = (clientY - r.top) / Math.max(1, r.height);
-  if (flippedX) nx = 1 - nx;
-  if (nyFromTop <= 0.42) return 'head';
-  if (nyFromTop <= 0.64 && nx >= 0.25 && nx <= 0.75) return 'face';
-  if (nyFromTop > 0.64 && nx >= 0.56) return 'tail';
-  return 'body';
-}
-
-hitEl.addEventListener('pointerdown', (e) => {
-  if (e.button !== 0) return;
-  hitEl.setPointerCapture(e.pointerId);
-  downScreenX = lastScreenX = e.screenX;
-  downScreenY = lastScreenY = e.screenY;
-  dragMoved = false;
-  setMouseIgnore(false);
-});
-
-hitEl.addEventListener('pointermove', (e) => {
-  if (!(e.buttons & 1)) return;
-  const dxTotal = e.screenX - downScreenX;
-  const dyTotal = e.screenY - downScreenY;
-  if (!dragMoved && Math.hypot(dxTotal, dyTotal) > 4) {
-    dragMoved = true;
-    dragging = true;
-    shadowEl.style.opacity = '0';
-    window.pawpet.dragStart();
-  }
-  if (!dragMoved) return;
-  const stepX = e.screenX - lastScreenX;
-  const stepY = e.screenY - lastScreenY;
-  lastScreenX = e.screenX;
-  lastScreenY = e.screenY;
-  const targetTilt = Math.max(-0.14, Math.min(0.14, stepX * 0.009));
-  dragTilt = dragTilt * 0.65 + targetTilt * 0.35;
-  window.pawpet.dragMove(stepX, stepY);
-});
-
-hitEl.addEventListener('pointerup', (e) => {
-  if (e.button !== 0) return;
-  if (hitEl.hasPointerCapture(e.pointerId)) hitEl.releasePointerCapture(e.pointerId);
-  if (dragMoved) {
-    dragMoved = false;
-    dragging = false;
-    window.pawpet.dragEnd();
-  } else {
-    window.pawpet.pat(classifyZone(e.clientX, e.clientY), e.detail >= 2);
-  }
-});
-
-hitEl.addEventListener('contextmenu', (e) => {
-  e.preventDefault();
-  window.pawpet.contextMenu();
-});
-
-window.addEventListener('dragover', (e) => { e.preventDefault(); fileHovering = true; setMouseIgnore(false); });
-window.addEventListener('dragleave', () => { fileHovering = false; });
+window.addEventListener('dragover', (e) => { e.preventDefault(); input.setFileHover(true); });
+window.addEventListener('dragleave', () => input.setFileHover(false));
 window.addEventListener('drop', (e) => {
   e.preventDefault();
-  fileHovering = false;
+  input.setFileHover(false);
   const files = e.dataTransfer && e.dataTransfer.files;
   if (files && files.length > 0) {
     const f = files[0];
@@ -372,18 +288,20 @@ function frameLoop() {
     squashX = 1; squashY = 1;
   }
 
-  if (!dragging && Math.abs(dragTilt) > 0.003) dragTilt *= 0.80;
-  else if (!dragging) dragTilt = 0;
+  if (!input.dragging && Math.abs(dragTilt) > 0.003) dragTilt *= 0.80;
+  else if (!input.dragging) dragTilt = 0;
+  shadowEl.style.opacity = (input.dragging || isAirborne || peekEdge) ? '0' : '1';
 
   const peekAngle = peekEdge === 'left' ? 0.22 : (peekEdge === 'right' ? -0.22 : 0);
   const dizzyAngle = isDizzy ? Math.sin(now * 8.5) * 0.12 : 0;
   const shiftX = isDizzy ? Math.sin(now * 8.5) * 2.5 : 0;
-  const hoverScale = fileHovering ? 1.07 : 1.0;
+  const hoverScale = input.fileHovering ? 1.07 : 1.0;
   const pixelBoost = (isPixelArt && renderMode === 'spritesheet') ? 1.24 : 1.0;
   const sx = (flippedX ? -1 : 1) * squashX * hoverScale * pixelBoost;
   const sy = squashY * hoverScale * pixelBoost;
   const rot = dragTilt + peekAngle + dizzyAngle;
   petBox.style.transform = `translateX(${shiftX.toFixed(2)}px) rotate(${rot.toFixed(4)}rad) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+  input.tick(now);
 
   // FX overlay (dizzy stars, sleeping zZ, music ♪ ♫ ♬ notes, hearts ♥)
   fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);

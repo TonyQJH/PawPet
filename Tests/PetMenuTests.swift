@@ -45,8 +45,8 @@ final class PetMenuTests: NSObject {
         return menu
     }
 
-    private func event(_ type: NSEvent.EventType, control: Bool = false) -> NSEvent {
-        NSEvent.mouseEvent(with: type, location: NSPoint(x: pet.bounds.midX, y: pet.bounds.midY),
+    private func event(_ type: NSEvent.EventType, control: Bool = false, dx: CGFloat = 0) -> NSEvent {
+        NSEvent.mouseEvent(with: type, location: NSPoint(x: pet.bounds.midX + dx, y: pet.bounds.midY),
                            modifierFlags: control ? [.control] : [], timestamp: ProcessInfo.processInfo.systemUptime,
                            windowNumber: stage.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
     }
@@ -122,9 +122,26 @@ final class PetMenuTests: NSObject {
         NSApp.sendEvent(event(.leftMouseDown))
         NSApp.sendEvent(event(.leftMouseUp))
         precondition(!panel.isVisible && pats == 1 && !pet.isDragging, "Outside click was lost")
+        checkDragCancellation()
         stage.orderOut(nil)
         print("PASS: invisible menu recovery, focus loss, nested selection, cancellation and outside pat")
         exit(0)
+    }
+
+    private func checkDragCancellation() {
+        var endings: [Bool] = []
+        pet.onDragEnd = { endings.append($0) }
+        pet.mouseDown(with: event(.leftMouseDown))
+        pet.mouseDragged(with: event(.leftMouseDragged, dx: -12))
+        precondition(pet.isDragging)
+        pet.cancelPointer()
+        pet.mouseUp(with: event(.leftMouseUp))
+        precondition(endings == [true] && !pet.isDragging && pats == 1)
+        pet.mouseDown(with: event(.leftMouseDown))
+        pet.mouseDragged(with: event(.leftMouseDragged, dx: 12))
+        pet.mouseUp(with: event(.leftMouseUp))
+        precondition(endings == [true, false] && !pet.isDragging && pats == 1)
+        print("PASS: cancelled drag, delayed mouse-up and subsequent normal drag")
     }
 
     private func run() {

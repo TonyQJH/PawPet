@@ -156,13 +156,15 @@ final class PetApp: NSObject, NSApplicationDelegate {
                 self.brain.onDizzy(petID: self.prefs.selectedPetID, now: now)
             }
         }
-        petView.onDragEnd = { [weak self] in
+        petView.onDragEnd = { [weak self] cancelled in
             guard let self else { return }
             let now = ProcessInfo.processInfo.systemUptime
             self.spin.reset()
             self.brain.onDragEnd(now: now)
 
-            if self.trySnapToWindowTopBar(now: now) {
+            if cancelled {
+                self.clampToNearestScreen()
+            } else if self.trySnapToWindowTopBar(now: now) {
                 self.petView.triggerSquashBounce(now: now)
             } else if self.trySnapToScreenEdge(now: now) {
                 // Smoothly tucked into outer screen edge!
@@ -350,6 +352,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
     private func selectPet(id: String, announce: Bool) {
         guard let entry = catalog.first(where: { $0.id == id }) ?? catalog.first else { return }
         guard let loaded = PetCatalog.loadSheet(for: entry) else { return }
+        petView.cancelPointer()
         stopTeaserSilently(now: ProcessInfo.processInfo.systemUptime)
         sheet = loaded
         prefs.selectedPetID = entry.id
@@ -1134,6 +1137,7 @@ final class PetApp: NSObject, NSApplicationDelegate {
         if prefs.visible {
             panel.orderFrontRegardless()
         } else {
+            petView.cancelPointer()
             if brain.teaserActive {
                 brain.setTeaserActive(false, now: ProcessInfo.processInfo.systemUptime)
                 teaserToy.hide()

@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "GitHub Release tag to attach Android Beta APK (leave empty to skip upload)"
         required: false
-        default: "v1.0.0"
+        default: ""
 
 permissions:
   contents: write
@@ -93,26 +93,33 @@ jobs:
             -storepass pawpetbeta -keypass pawpetbeta \
             -dname "CN=PawPet Beta, OU=Community, O=PawPet, L=Shenzhen, ST=GD, C=CN"
 
-      - name: Build Signed Release APK
+      - name: Test touch cancellation and build signed APK
         working-directory: android
-        run: gradle assembleRelease --no-daemon
+        run: gradle :app:testDebugUnitTest :app:assembleRelease --no-daemon
 
       - name: Rename & verify APK
+        id: package
         run: |
-          APK="android/app/build/outputs/apk/release/app-release.apk"
-          test -f "$APK"
-          cp "$APK" "PawPet-v1.0.0-Android-Beta.apk"
-          ls -lh PawPet-v1.0.0-Android-Beta.apk
+          OUT="android/app/build/outputs/apk/release"
+          VERSION=$(jq -er '.elements[0].versionName | split("-")[0]' "$OUT/output-metadata.json")
+          NAME="PawPet-v${VERSION}-Android-Beta"
+          cp "$OUT/app-release.apk" "$NAME.apk"
+          tools=("$ANDROID_HOME"/build-tools/*/apksigner)
+          "${tools[-1]}" verify --verbose "$NAME.apk"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PawPet-v1.0.0-Android-Beta
-          path: PawPet-v1.0.0-Android-Beta.apk
+          name: ${{ steps.package.outputs.name }}
+          path: ${{ steps.package.outputs.name }}.apk
+          if-no-files-found: error
 
       - name: Attach Android Beta APK to GitHub Release
         if: ${{ inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          PACKAGE_NAME: ${{ steps.package.outputs.name }}
         run: |
-          gh release upload "${{ inputs.release_tag }}" "PawPet-v1.0.0-Android-Beta.apk" --clobber
+          gh release upload "$RELEASE_TAG" "$PACKAGE_NAME.apk" --clobber

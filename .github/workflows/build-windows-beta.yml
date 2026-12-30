@@ -6,7 +6,7 @@ on:
       release_tag:
         description: "GitHub Release tag to attach Windows Beta zip (leave empty to skip upload)"
         required: false
-        default: "v1.0.0"
+        default: ""
 
 permissions:
   contents: write
@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Run Windows 1:1 unit tests
+      - name: Test pet behavior and pointer handling
         working-directory: windows
         run: npm test
 
@@ -88,30 +88,44 @@ jobs:
             Write-Host "  OK: $($pk.id)"
           }
 
-      - name: Install dependencies & build portable Windows x64 app
+      - name: Install Electron
         working-directory: windows
-        run: |
-          npm install
-          npm run build:win
+        run: npm install
+
+      - name: Test stationary pointer and native menus in Electron
+        working-directory: windows
+        timeout-minutes: 2
+        run: npm run test:electron
+
+      - name: Build portable Windows x64 app
+        working-directory: windows
+        run: npm run build:win
 
       - name: Verify PawPet.exe & package portable zip
+        id: package
         shell: pwsh
         run: |
           $unpacked = "windows/dist-win/win-unpacked"
           if (!(Test-Path "$unpacked/PawPet.exe")) { throw "PawPet.exe not found!" }
-          $outZip = "PawPet-v1.0.0-Windows-Beta-x64.zip"
+          $version = (Get-Content windows/package.json -Raw | ConvertFrom-Json).version.Split('-')[0]
+          $name = "PawPet-v${version}-Windows-Beta-x64"
+          "name=$name" >> $env:GITHUB_OUTPUT
+          $outZip = "$name.zip"
           Compress-Archive -Path "$unpacked/*" -DestinationPath $outZip -Force
           Get-Item $outZip | Select-Object Name, Length
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PawPet-v1.0.0-Windows-Beta-x64
-          path: PawPet-v1.0.0-Windows-Beta-x64.zip
+          name: ${{ steps.package.outputs.name }}
+          path: ${{ steps.package.outputs.name }}.zip
+          if-no-files-found: error
 
       - name: Attach Windows Beta zip to GitHub Release
         if: ${{ inputs.release_tag != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          PACKAGE_NAME: ${{ steps.package.outputs.name }}
         run: |
-          gh release upload "${{ inputs.release_tag }}" "PawPet-v1.0.0-Windows-Beta-x64.zip" --clobber
+          gh release upload "$env:RELEASE_TAG" "${env:PACKAGE_NAME}.zip" --clobber

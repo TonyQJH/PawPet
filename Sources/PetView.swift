@@ -19,7 +19,7 @@ final class PetView: NSView {
     var onPat: ((PetZone, Bool) -> Void)?
     var onDragStart: (() -> Void)?
     var onDragMove: ((CGPoint, CGPoint, TimeInterval) -> Void)?
-    var onDragEnd: (() -> Void)?
+    var onDragEnd: ((_ cancelled: Bool) -> Void)?
     var onFileDrop: ((DroppedItemInfo) -> Void)?
     var onContextMenu: (() -> NSMenu)?
     private let menuRecovery = PetMenuRecovery()
@@ -73,7 +73,7 @@ final class PetView: NSView {
         }
     }
 
-    var isDragging = false {
+    private(set) var isDragging = false {
         didSet {
             guard isDragging != oldValue else { return }
             updateShadowVisibility()
@@ -153,7 +153,7 @@ final class PetView: NSView {
 
     private var mouseDownScreen: CGPoint?
     private var windowStartOrigin: CGPoint?
-    private var dragMoved = false
+    private var releasedSince: TimeInterval?
     private var dragTilt: CGFloat = 0
 
     private var fileHovering = false
@@ -418,6 +418,18 @@ final class PetView: NSView {
     func stepEffects(dt: TimeInterval, now: TimeInterval) {
         pumpVideoFrame()
 
+        // Older macOS versions may lose mouseUp when the active Space changes.
+        // Give a queued normal release time to arrive before cancelling.
+        if isDragging && NSEvent.pressedMouseButtons & 1 == 0 {
+            if let releasedSince {
+                if now - releasedSince > 0.12 { cancelPointer() }
+            } else {
+                releasedSince = now
+            }
+        } else {
+            releasedSince = nil
+        }
+
         // Elastic Q-bounce squash-and-stretch
         let sqAge = now - squashStart
         var transformDirty = false
@@ -460,6 +472,7 @@ final class PetView: NSView {
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
+        cancelPointer()
         guard let contextAnchor else { return }
         menuRecovery.opened(menu, at: contextAnchor)
     }
@@ -471,6 +484,7 @@ final class PetView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        cancelPointer()
         if event.modifierFlags.contains(.control) {
             // Some input devices deliver Control-click as a plain left down.
             if let menu = menu(for: event) {
@@ -478,23 +492,21 @@ final class PetView: NSView {
             }
             return
         }
-        mouseDownScreen = NSEvent.mouseLocation
+        mouseDownScreen = window?.convertPoint(toScreen: event.locationInWindow)
         windowStartOrigin = window?.frame.origin
-        dragMoved = false
     }
 
     override func mouseDragged(with event: NSEvent) {
         guard let startMouse = mouseDownScreen, let startOrigin = windowStartOrigin, let win = window else { return }
         let now = ProcessInfo.processInfo.systemUptime
-        let current = NSEvent.mouseLocation
+        let current = win.convertPoint(toScreen: event.locationInWindow)
         let dx = current.x - startMouse.x
         let dy = current.y - startMouse.y
-        if !dragMoved && hypot(dx, dy) > 4 {
-            dragMoved = true
+        if !isDragging && hypot(dx, dy) > 4 {
             isDragging = true
             onDragStart?()
         }
-        guard dragMoved else { return }
+        guard isDragging else { return }
         let prevOrigin = win.frame.origin
         let newOrigin = CGPoint(x: startOrigin.x + dx, y: startOrigin.y + dy)
         win.setFrameOrigin(newOrigin)
@@ -507,23 +519,24 @@ final class PetView: NSView {
         onDragMove?(CGPoint(x: dx, y: dy), CGPoint(x: stepX, y: stepY), now)
     }
 
-    override func mouseUp(with event: NSEvent) {
-        // Control may already have been released when the menu closes.
+    func cancelPointer() { finishPointer(release: nil) }
+
+    #if compiler(>=6.2)
+    @available(macOS 26.0, *)
+    override func mouseCancelled(with event: NSEvent) { cancelPointer() }
+    #endif
+
+    override func mouseUp(with event: NSEvent) { finishPointer(release: event) }
+
+    private func finishPointer(release event: NSEvent?) {
         guard mouseDownScreen != nil else { return }
-        if event.modifierFlags.contains(.control) && !dragMoved {
-            mouseDownScreen = nil
-            windowStartOrigin = nil
-            return
-        }
-        defer {
-            mouseDownScreen = nil
-            windowStartOrigin = nil
-        }
-        if dragMoved {
-            dragMoved = false
+        mouseDownScreen = nil
+        windowStartOrigin = nil
+        releasedSince = nil
+        if isDragging {
             isDragging = false
-            onDragEnd?()
-        } else {
+            onDragEnd?(event == nil)
+        } else if let event, !event.modifierFlags.contains(.control) {
             let local = convert(event.locationInWindow, from: nil)
             let zone = classifyZone(at: local)
             onPat?(zone, event.clickCount >= 2)

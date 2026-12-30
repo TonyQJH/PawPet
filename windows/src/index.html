@@ -48,9 +48,9 @@
     position: absolute; inset: 0; pointer-events: none; z-index: 20;
   }
   #hit {
-    position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
-    width: 56%; height: calc((100% - 52px) * 0.88);
-    border-radius: 42%;
+    /* The renderer tests the displayed frame. A second CSS shape would
+       discard valid clicks before the pointer handler could see them. */
+    position: absolute; inset: 0; touch-action: none;
     cursor: grab; z-index: 15;
   }
   #hit:active { cursor: grabbing; }
@@ -68,6 +68,7 @@
   <canvas id="fx"></canvas>
   <div id="hit"></div>
 </div>
+<script src="pet-input.js"></script>
 <script src="renderer.js"></script>
 </body>
 </html>

@@ -1,11 +1,12 @@
 {
   "name": "pawpet-windows",
-  "version": "1.0.0-beta.1",
+  "version": "1.0.2-beta.1",
   "description": "PawPet Desktop Pet (Windows Beta, Non-Commercial Only)",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node test/brain.test.js",
+    "test": "node --test test/brain.test.js test/input.test.js",
+    "test:electron": "electron test/menu.electron.js",
     "build:win": "electron-builder --win dir --x64"
   },
   "dependencies": {},

@@ -82,6 +82,12 @@ class PetOverlayService : Service(), SensorEventListener {
     private var isHidden = false
     private var edgePeek: String? = null // "left" | "right" | null
     private var teaserActive = false
+    private val gesture = PetGesture()
+    private val longPress = Runnable {
+        if (!isHidden && gesture.hold()) {
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
 
     // Music debounce (2s play / 3s silence)
     private var musicPlayingSince = -1L
@@ -176,6 +182,7 @@ class PetOverlayService : Service(), SensorEventListener {
             ACTION_STOP -> { stopSelf(); return START_NOT_STICKY }
             ACTION_SYNC_PREFS -> syncSizeAndPrefs()
             ACTION_SELECT_PET -> {
+                finishTouch()
                 ensureVisible()
                 stopTeaser()
                 pushCatalogAndPrefs()
@@ -211,6 +218,7 @@ class PetOverlayService : Service(), SensorEventListener {
                 if (teaserActive) stopTeaser() else startTeaser()
             }
             ACTION_TOGGLE_HIDE -> {
+                finishTouch()
                 isHidden = !isHidden
                 rootContainer?.visibility = if (isHidden) View.GONE else View.VISIBLE
                 if (isHidden) stopTeaser()
@@ -332,41 +340,28 @@ class PetOverlayService : Service(), SensorEventListener {
             var lastRawX = 0f
             var startX = 0
             var startY = 0
-            var moved = false
-            var lastTapTime = 0L
-            var longPressTriggered = false
-            val longPressRunnable = Runnable {
-                if (!moved) {
-                    longPressTriggered = true
-                    val i = Intent(this@PetOverlayService, MainActivity::class.java).apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    startActivity(i)
-                }
-            }
 
-            setOnTouchListener { v, ev ->
+            setOnTouchListener { _, ev ->
                 val p = petParams ?: return@setOnTouchListener false
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        if (gesture.active) finishTouch()
                         downRawX = ev.rawX; downRawY = ev.rawY
                         lastRawX = ev.rawX
                         startX = p.x; startY = p.y
-                        moved = false
-                        longPressTriggered = false
-                        mainHandler.postDelayed(longPressRunnable, 520L)
+                        gesture.begin()
+                        mainHandler.postDelayed(longPress, 520L)
                         true
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dx = ev.rawX - downRawX
                         val dy = ev.rawY - downRawY
-                        if (!moved && hypot(dx.toDouble(), dy.toDouble()) > 10.0 * density) {
-                            moved = true
-                            mainHandler.removeCallbacks(longPressRunnable)
+                        if (!gesture.dragging && hypot(dx.toDouble(), dy.toDouble()) > 10.0 * density && gesture.startDrag()) {
+                            mainHandler.removeCallbacks(longPress)
                             if (edgePeek != null) edgePeek = null
                             evalJS("window.petDragStart()")
                         }
-                        if (moved) {
+                        if (gesture.dragging) {
                             val stepX = ev.rawX - lastRawX
                             lastRawX = ev.rawX
                             p.x = (startX + dx).roundToInt()
@@ -376,26 +371,12 @@ class PetOverlayService : Service(), SensorEventListener {
                         }
                         true
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        mainHandler.removeCallbacks(longPressRunnable)
-                        if (moved) {
-                            evalJS("window.petDragEnd()")
-                            if (!trySnapEdge(p)) {
-                                clampParams(p)
-                                try { wm.updateViewLayout(container, p) } catch (_: Exception) {}
-                            }
-                            saveOrigin()
-                        } else if (!longPressTriggered) {
-                            val nowMs = SystemClock.uptimeMillis()
-                            val isDouble = (nowMs - lastTapTime) < 300L
-                            lastTapTime = if (isDouble) 0L else nowMs
-                            if (edgePeek != null) {
-                                popOutIfPeeking()
-                            } else {
-                                val zone = classifyZone(ev.x, ev.y, v.width.toFloat(), v.height.toFloat())
-                                evalJS("window.petPat('$zone', $isDouble)")
-                            }
-                        }
+                    MotionEvent.ACTION_UP -> {
+                        finishTouch(ev)
+                        true
+                    }
+                    MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN -> {
+                        finishTouch()
                         true
                     }
                     else -> false
@@ -406,6 +387,32 @@ class PetOverlayService : Service(), SensorEventListener {
 
         rootContainer = container
         wm.addView(container, params)
+    }
+
+    private fun finishTouch(release: MotionEvent? = null) {
+        mainHandler.removeCallbacks(longPress)
+        val result = gesture.finish(SystemClock.uptimeMillis(), release == null, edgePeek == null)
+        val p = petParams ?: return
+        when (result) {
+            PetGesture.Result.DROP, PetGesture.Result.CANCEL_DRAG -> {
+                evalJS("window.petDragEnd()")
+                if (result == PetGesture.Result.CANCEL_DRAG || !trySnapEdge(p)) {
+                    clampParams(p)
+                    rootContainer?.let { try { wm.updateViewLayout(it, p) } catch (_: Exception) {} }
+                }
+                saveOrigin()
+            }
+            PetGesture.Result.TAP, PetGesture.Result.DOUBLE_TAP -> {
+                if (release == null) return
+                if (edgePeek != null) {
+                    popOutIfPeeking()
+                } else {
+                    val zone = classifyZone(release.x, release.y, p.width.toFloat(), p.height.toFloat())
+                    evalJS("window.petPat('$zone', ${result == PetGesture.Result.DOUBLE_TAP})")
+                }
+            }
+            PetGesture.Result.NONE -> Unit
+        }
     }
 
     private fun classifyZone(x: Float, y: Float, w: Float, h: Float): String {
@@ -647,7 +654,7 @@ class PetOverlayService : Service(), SensorEventListener {
             mainHandler.post {
                 val p = petParams ?: return@post
                 val c = rootContainer ?: return@post
-                if (edgePeek != null || isHidden) return@post
+                if (edgePeek != null || isHidden || gesture.active) return@post
 
                 var nx = p.x + (dxDp * density).roundToInt()
                 var ny = p.y + (dyDp * density).roundToInt()
