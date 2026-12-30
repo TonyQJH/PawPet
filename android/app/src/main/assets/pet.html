@@ -305,34 +305,19 @@ function chooseNext(now) {
   if (all.length) { const c = pick(all); lastIdleKey = c.id; activeClipID = c.id; stateUntil = now + Math.min(c.duration, 11); }
 }
 
-function fetchWeather(announce) {
-  if (!prefs.weatherEnabled) return;
-  lastWeatherMs = Date.now();
-  const city = (prefs.weatherCity || '').trim();
-  const url = city ? `https://wttr.in/${encodeURIComponent(city)}?format=j1` : 'https://wttr.in/?format=j1';
-  fetch(url).then(r => r.json()).then(j => {
-    const cur = j && j.current_condition && j.current_condition[0];
-    if (!cur) return;
-    const code = parseInt(cur.weatherCode, 10) || 116;
-    const temp = parseInt(cur.temp_C, 10) || 20;
-    const wind = parseInt(cur.windspeedKmph, 10) || 0;
-    let cName = city || (j.nearest_area && j.nearest_area[0] && j.nearest_area[0].areaName && j.nearest_area[0].areaName[0] && j.nearest_area[0].areaName[0].value) || '当前城市';
-    const snow = new Set([179,227,230,323,326,329,332,335,338,368,371,392,395]);
-    const rain = new Set([176,200,263,266,281,284,293,296,299,302,305,308,311,314,353,356,359,362,365,386,389]);
-    const kind = snow.has(code) ? 'snow' : rain.has(code) ? 'rain' : wind >= 28 ? 'wind' : code === 113 ? 'clear' : 'cloudy';
-    currentWeather = {
-      kind, city: cName, temp,
-      clips: (night) => kind === 'snow' ? ['堆雪人','打雪仗','滑雪'] : kind === 'rain' ? ['被雨淋'] : kind === 'wind' ? ['被风吹跑帽子'] : (night ? ['观星指认','点许愿灯'] : ['被阳光晃眼','放风筝','吹泡泡']),
-    };
-    if (announce && !isDragging && !musicActive && !teaserActive) {
-      const msg = kind === 'rain' ? `${cName} 正在下雨 (${temp}°C)，出门记得带伞呀~`
-        : kind === 'snow' ? `${cName} 下雪啦 (${temp}°C)！注意保暖哦~`
-        : kind === 'wind' ? `${cName} 外面风好大，小心着凉~`
-        : `${cName} 当前 ${temp}°C，陪你一起开心摸鱼~`;
-      showBubble(msg, 4.0);
-    }
-  }).catch(() => {});
-}
+window.petWeatherUpdated = (kind, cName, temp, announce) => {
+  currentWeather = {
+    kind, city: cName, temp,
+    clips: (night) => kind === 'snow' ? ['堆雪人','打雪仗','滑雪'] : kind === 'rain' ? ['被雨淋'] : kind === 'wind' ? ['被风吹跑帽子'] : (night ? ['观星指认','点许愿灯'] : ['被阳光晃眼','放风筝','吹泡泡']),
+  };
+  if (announce && !isDragging && !musicActive && !teaserActive) {
+    const msg = kind === 'rain' ? `${cName} 正在下雨 (${temp}°C)，出门记得带伞呀~`
+      : kind === 'snow' ? `${cName} 下雪啦 (${temp}°C)！注意保暖哦~`
+      : kind === 'wind' ? `${cName} 外面风好大，小心着凉~`
+      : `${cName} 当前 ${temp}°C，陪你一起开心摸鱼~`;
+    showBubble(msg, 4.0);
+  }
+};
 
 function pollChime(now) {
   if (!prefs.chimeEnabled || isDragging || now < dizzyUntil || teaserActive) return;
@@ -402,14 +387,11 @@ window.petInit = (clipList, coverUrl, prefObj, meta) => {
   }
   stateUntil = now + 4.5;
   showBubble(helloLine(), 4.0);
-  setTimeout(() => fetchWeather(false), 2500);
 };
 
 window.petUpdatePrefs = (prefObj) => {
-  const prevCity = prefs.weatherCity;
   prefs = Object.assign(prefs, prefObj || {});
   if (prefs.mode === 'stay') { vx = 0; vy = 0; }
-  if (prefs.weatherEnabled && prefs.weatherCity !== prevCity) fetchWeather(true);
 };
 
 window.petTriggerSprite = (act) => {
@@ -616,7 +598,6 @@ function tick() {
   if (now - lastSlow >= 2.0) {
     lastSlow = now;
     pollChime(now);
-    if (prefs.weatherEnabled && Date.now() - lastWeatherMs >= 1800000) fetchWeather(false);
     const p = getBioPeriod();
     if (prefs.bioClockEnabled && lastPeriodID && lastPeriodID !== p.id && !musicActive && p.greeting) showBubble(p.greeting);
     lastPeriodID = p.id;

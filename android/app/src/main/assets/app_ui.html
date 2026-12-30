@@ -493,12 +493,12 @@
       <label class="switch"><input type="checkbox" id="swBubble" onchange="saveBool('bubbles', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="sw-row" style="border-bottom:none;">
-      <div><div class="sw-lbl">🌦 实时本地天气联动</div><div class="sw-sub">下雨/下雪/大风/晴天同步提醒</div></div>
+      <div><div class="sw-lbl">🌦 城市天气联动</div><div class="sw-sub" id="weatherSub">请在下方选择或输入城市（无需定位权限）</div></div>
       <label class="switch"><input type="checkbox" id="swWeather" onchange="saveBool('weather', this.checked)"><span class="slider"></span></label>
     </div>
     <div class="city-box">
-      <input id="cityInput" type="text" placeholder="留空自动定位（或填 深圳 / 北京）">
-      <button onclick="applyCity(document.getElementById('cityInput').value)">保存</button>
+      <input id="cityInput" type="text" placeholder="输入城市名（如 深圳、北京、苏州）">
+      <button onclick="applyCity(document.getElementById('cityInput').value)">查询保存</button>
     </div>
     <div class="chips" id="cityChips"></div>
   </div>
@@ -571,7 +571,7 @@ const THEMES = {
   },
 };
 
-const PRESET_CITIES = ['', '深圳', '北京', '上海', '广州', '杭州', '成都'];
+const PRESET_CITIES = ['深圳', '北京', '上海', '广州', '杭州', '成都', '武汉', '南京'];
 let state = {}, allPets = [], allClips = [], selectedCat = '全部';
 
 // Live animated hero canvas for spritesheet pets (Chiikawa & Hachiware!)
@@ -739,8 +739,11 @@ function renderState(s) {
 
   const city = s.weatherCity || '';
   document.getElementById('cityInput').value = city;
+  document.getElementById('weatherSub').textContent = s.weatherSummary
+    ? `当前天气：${s.weatherSummary}`
+    : (city ? `已选城市：${city}（点查询保存刷新）` : '请在下方选择或输入城市（无需定位权限）');
   document.getElementById('cityChips').innerHTML = PRESET_CITIES.map(c =>
-    `<span class="chip ${c === city ? 'active' : ''}" onclick="applyCity('${c}')">${c || '自动定位'}</span>`
+    `<span class="chip ${c === city ? 'active' : ''}" onclick="applyCity('${c}')">${c}</span>`
   ).join('');
 }
 

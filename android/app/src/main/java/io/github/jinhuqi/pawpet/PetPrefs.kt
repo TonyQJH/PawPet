@@ -79,6 +79,10 @@ class PetPrefs(context: Context) {
         get() = sp.getString("weatherCity", "") ?: ""
         set(v) { sp.edit().putString("weatherCity", v.trim()).apply() }
 
+    var lastWeatherSummary: String
+        get() = sp.getString("lastWeatherSummary", "") ?: ""
+        set(v) { sp.edit().putString("lastWeatherSummary", v).apply() }
+
     var edgePeekEnabled: Boolean
         get() = sp.getBoolean("edgePeek", true)
         set(v) { sp.edit().putBoolean("edgePeek", v).apply() }

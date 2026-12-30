@@ -94,6 +94,8 @@ class PetOverlayService : Service(), SensorEventListener {
 
     // Shake-to-dizzy
     private var lastShakeTime = 0L
+    private var lastWeatherFetchMs = 0L
+    private var lastWeatherCityFetched = ""
 
     private val screenW: Int get() = resources.displayMetrics.widthPixels
     private val screenH: Int get() = resources.displayMetrics.heightPixels
@@ -125,7 +127,25 @@ class PetOverlayService : Service(), SensorEventListener {
         override fun run() {
             if (!isRunning) return
             pollMusic()
+            pollWeatherIfNeeded(announce = false)
             mainHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    private fun pollWeatherIfNeeded(announce: Boolean) {
+        if (!prefs.weatherEnabled) return
+        val city = prefs.weatherCity.trim()
+        if (city.isEmpty()) return
+        val nowMs = System.currentTimeMillis()
+        if (!announce && city == lastWeatherCityFetched && nowMs - lastWeatherFetchMs < 1_800_000L) return
+        lastWeatherFetchMs = nowMs
+        lastWeatherCityFetched = city
+        WeatherFetcher.fetch(city) { res ->
+            if (res == null) return@fetch
+            prefs.lastWeatherSummary = res.summary
+            val qKind = org.json.JSONObject.quote(res.kind)
+            val qCity = org.json.JSONObject.quote(res.city)
+            evalJS("window.petWeatherUpdated($qKind, $qCity, ${res.tempC}, $announce)")
         }
     }
 
@@ -458,6 +478,10 @@ class PetOverlayService : Service(), SensorEventListener {
         }
         if (!prefs.edgePeekEnabled && edgePeek != null) popOutIfPeeking()
         evalJS("window.petUpdatePrefs(${prefs.toJsonString()})")
+        val city = prefs.weatherCity.trim()
+        if (prefs.weatherEnabled && city.isNotEmpty() && city != lastWeatherCityFetched) {
+            pollWeatherIfNeeded(announce = true)
+        }
     }
 
     private fun pushCatalogAndPrefs() {

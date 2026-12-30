@@ -103,6 +103,7 @@ class MainActivity : AppCompatActivity() {
                 put("music", prefs.musicReactionEnabled)
                 put("weather", prefs.weatherEnabled)
                 put("weatherCity", prefs.weatherCity)
+                put("weatherSummary", prefs.lastWeatherSummary)
                 put("edgePeek", prefs.edgePeekEnabled)
                 put("shakeDizzy", prefs.shakeDizzyEnabled)
                 put("bubbles", prefs.bubblesEnabled)
@@ -280,9 +281,29 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun setWeatherCity(city: String) = runOnUiThread {
-            prefs.weatherCity = city.trim()
-            syncIfRunning()
-            Toast.makeText(this@MainActivity, "天气城市已设为：${prefs.weatherCity.ifEmpty { "自动定位" }}", Toast.LENGTH_SHORT).show()
+            val cleaned = city.trim()
+            prefs.weatherCity = cleaned
+            if (cleaned.isEmpty()) {
+                prefs.lastWeatherSummary = ""
+                syncIfRunning()
+                refreshUI()
+                return@runOnUiThread
+            }
+            prefs.lastWeatherSummary = "正在查询 $cleaned 天气…"
+            refreshUI()
+            WeatherFetcher.fetch(cleaned) { res ->
+                runOnUiThread {
+                    if (res != null) {
+                        prefs.lastWeatherSummary = res.summary
+                        Toast.makeText(this@MainActivity, "天气已更新：${res.summary}", Toast.LENGTH_SHORT).show()
+                    } else {
+                        prefs.lastWeatherSummary = "$cleaned（查询失败，请检查网络或城市名）"
+                        Toast.makeText(this@MainActivity, "查询 $cleaned 天气失败，请检查网络或城市名", Toast.LENGTH_SHORT).show()
+                    }
+                    syncIfRunning()
+                    refreshUI()
+                }
+            }
         }
     }
 }
