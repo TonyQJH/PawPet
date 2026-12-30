@@ -74,13 +74,13 @@ jobs:
 
           Write-Host "Downloading Chiikawa friends (9 characters from Lelecolele/pet_chiikawa)..."
           $chiikawaIds = @("jiyi", "hachiware", "usagi", "momonga", "shisa", "kurimanju", "tashi", "na-haizi", "goblin")
-          foreach ($pid in $chiikawaIds) {
-            $pdir = "windows/assets/pets/$pid"
+          foreach ($petId in $chiikawaIds) {
+            $pdir = "windows/assets/pets/$petId"
             New-Item -ItemType Directory -Force -Path $pdir | Out-Null
             foreach ($fn in @("pet.json", "spritesheet.webp")) {
-              Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Lelecolele/pet_chiikawa/main/pets/$pid/$fn" -OutFile "$pdir/$fn" -TimeoutSec 25
+              Invoke-WebRequest -Uri "https://raw.githubusercontent.com/Lelecolele/pet_chiikawa/main/pets/$petId/$fn" -OutFile "$pdir/$fn" -TimeoutSec 25
             }
-            Write-Host "  OK: chiikawa/$pid"
+            Write-Host "  OK: chiikawa/$petId"
           }
 
       - name: Install dependencies & build portable Windows x64 app
